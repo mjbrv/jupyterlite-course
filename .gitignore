@@ -1,0 +1,10 @@
+_output/
+.jupyterlite.doit.db
+extension/node_modules/
+extension/lib/
+extension/jupyterlab_course_kit/labextension/
+extension/tsconfig.tsbuildinfo
+extension/.yarn/
+*.egg-info/
+__pycache__/
+.ipynb_checkpoints/

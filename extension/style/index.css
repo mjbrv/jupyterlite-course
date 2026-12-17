@@ -1,0 +1,220 @@
+/* ==========================================================================
+   Course Kit — per-cell narration button + course theme
+   ========================================================================== */
+
+/* ---------- Per-cell play button ---------- */
+.jp-Cell.jp-course-has-audio {
+  position: relative;
+}
+
+.jp-course-play {
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50% !important;
+  cursor: pointer;
+  color: #fff;
+  background: var(--course-accent, #4f46e5);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.jp-course-play svg {
+  margin-left: 1px;
+}
+
+.jp-course-play:hover {
+  transform: scale(1.1);
+}
+
+.jp-course-play:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* Read-aloud (text-to-speech) cells get a slightly different colour */
+.jp-course-play.jp-course-play-tts {
+  background: var(--course-accent-2, #0d9488);
+}
+
+.jp-course-playing > .jp-course-play {
+  background: #e11d48;
+  animation: jp-course-pulse 1.4s ease-in-out infinite;
+}
+
+.jp-course-playing > .jp-course-play svg {
+  margin-left: 0;
+}
+
+/* Make room under the button for the code cell's [1]: prompt */
+.jp-CodeCell.jp-course-has-audio .jp-InputPrompt {
+  padding-top: 30px;
+}
+
+/* Highlight the cell that is being narrated */
+.jp-Cell.jp-course-playing {
+  background: color-mix(in srgb, var(--course-accent, #4f46e5) 7%, transparent);
+  border-radius: 6px;
+}
+
+@keyframes jp-course-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
+  }
+}
+
+/* "Play lesson" toolbar button */
+.jp-course-lesson-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin: 0 4px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: var(--jp-ui-font-size1);
+  font-family: var(--jp-ui-font-family);
+  color: #fff;
+  background: var(--course-accent, #4f46e5);
+}
+
+.jp-course-lesson-btn:hover {
+  filter: brightness(1.1);
+}
+
+/* ==========================================================================
+   Course theme — classes you can use in Markdown and %%html cells
+   e.g. <div class="course-tip">…</div>
+   ========================================================================== */
+:root {
+  --course-accent: #4f46e5;
+  --course-accent-2: #0d9488;
+  --course-tip: #0d9488;
+  --course-warn: #d97706;
+  --course-note: #2563eb;
+  --course-radius: 12px;
+}
+
+.course-hero {
+  padding: 28px 32px;
+  border-radius: var(--course-radius);
+  color: #fff;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.25);
+}
+
+.course-hero h1,
+.course-hero h2 {
+  color: #fff !important;
+  margin: 0 0 6px !important;
+  border: none !important;
+}
+
+.course-hero p {
+  margin: 0;
+  opacity: 0.92;
+  font-size: 1.05em;
+}
+
+.course-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  margin: 0 6px 10px 0;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.course-card {
+  padding: 16px 20px;
+  margin: 8px 0;
+  border-radius: var(--course-radius);
+  border: 1px solid var(--jp-border-color2);
+  background: var(--jp-layout-color1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.course-tip,
+.course-warning,
+.course-note {
+  padding: 12px 16px 12px 18px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border-left: 5px solid;
+}
+
+.course-tip {
+  border-color: var(--course-tip);
+  background: color-mix(in srgb, var(--course-tip) 10%, transparent);
+}
+
+.course-warning {
+  border-color: var(--course-warn);
+  background: color-mix(in srgb, var(--course-warn) 12%, transparent);
+}
+
+.course-note {
+  border-color: var(--course-note);
+  background: color-mix(in srgb, var(--course-note) 10%, transparent);
+}
+
+.course-tip > strong:first-child,
+.course-warning > strong:first-child,
+.course-note > strong:first-child {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.course-objectives {
+  counter-reset: obj;
+  list-style: none;
+  padding-left: 0 !important;
+}
+
+.course-objectives li {
+  counter-increment: obj;
+  position: relative;
+  padding: 6px 0 6px 40px;
+}
+
+.course-objectives li::before {
+  content: counter(obj);
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85em;
+  color: #fff;
+  background: var(--course-accent);
+}

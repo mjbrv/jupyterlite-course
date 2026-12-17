@@ -1,0 +1,29 @@
+{
+  "title": "Course Kit",
+  "description": "Settings for the course kit (per-cell audio narration).",
+  "jupyter.lab.menus": {
+    "context": [
+      { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
+      { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
+      { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 }
+    ]
+  },
+  "properties": {
+    "voiceRate": {
+      "type": "number",
+      "title": "Narration speed",
+      "description": "Speaking rate for text-to-speech narration (0.5 = slow, 1 = normal, 1.5 = fast).",
+      "default": 1,
+      "minimum": 0.5,
+      "maximum": 2
+    },
+    "voiceLang": {
+      "type": "string",
+      "title": "Narration language",
+      "description": "BCP-47 language tag for text-to-speech voices, e.g. en-US, fr-FR, es-ES.",
+      "default": "en-US"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object"
+}

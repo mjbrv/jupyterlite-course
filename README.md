@@ -1,0 +1,90 @@
+# My Course: JupyterLite site with narrated cells
+
+A browser-only course site. Students open a link and get JupyterLab with Python running in the
+browser (Pyodide). There's nothing to install and no server to run.
+
+```
+course-site/
+├── content/                         ← your lessons (everything here appears in the file browser)
+│   ├── lesson-01-html-and-css.ipynb
+│   └── audio/welcome.mp3
+├── extension/                       ← the Course Kit extension (▶ buttons + course theme)
+├── jupyter_lite_config.json
+├── requirements.txt
+└── .github/workflows/deploy.yml     ← builds and publishes to GitHub Pages
+```
+
+## Publish on GitHub Pages
+
+1. Create a new GitHub repository and push this folder to its `main` branch.
+2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Each push builds and publishes the site, usually in about 3 minutes. It will be at
+   `https://<your-user>.github.io/<repo>/`.
+
+To link students straight to a lesson:
+`https://<your-user>.github.io/<repo>/lab/index.html?path=lesson-01-html-and-css.ipynb`
+
+## Build and preview on your own computer
+
+You need Python 3.10+ and Node.js 20+.
+
+```bash
+pip install -r requirements.txt
+cd extension && jlpm install && jlpm build && pip install . && cd ..
+jupyter lite build
+python -m http.server 8000 --directory _output
+```
+
+Then open <http://localhost:8000/lab/index.html?path=lesson-01-html-and-css.ipynb>.
+
+The Course Kit also works in regular JupyterLab once `pip install ./extension` has run. Use
+`jupyter lab content/` to write lessons with a normal Python kernel, then publish them with JupyterLite.
+
+## Writing lessons
+
+### Narration (the ▶ button)
+Right-click any cell, then choose:
+- **Narration: Attach Audio File…** and enter a path relative to the notebook, e.g. `audio/step1.mp3`.
+  Put the file in `content/audio/`. mp3, wav, ogg, m4a, aac, webm and flac all work.
+- **Narration: Read Aloud Text…** to have the browser's built-in voice read your text aloud.
+  Leave the text empty to read the cell's own content.
+- **Narration: Remove**
+
+This is stored in the cell metadata, so you can also edit it directly:
+
+```json
+"course": { "audio": "audio/step1.mp3" }
+"course": { "narration": "Text the browser reads aloud." }
+"course": { "narration": true }
+```
+
+Blue buttons play recorded audio files. Teal buttons use read-aloud. You can change the voice speed and
+language under **Settings → Settings Editor → Course Kit**. Read-aloud voices depend on the
+student's browser and operating system, so record audio files if you need a consistent voice.
+
+`content/audio/welcome.mp3` is only a placeholder chime. Replace it with your own recording.
+
+### Styled content
+These classes work in **Markdown cells** and in `%%html` cells:
+
+| Class | What it looks like |
+|---|---|
+| `course-hero` | gradient title banner (use `course-badge` spans inside) |
+| `course-card` | bordered card |
+| `course-tip` / `course-note` / `course-warning` | teal / blue / amber call-out boxes |
+| `course-grid` | responsive grid of cards |
+| `course-objectives` | numbered learning objectives (`<ol class="course-objectives">`) |
+
+To change colours and fonts for the whole course, edit `extension/style/index.css`, then rebuild.
+
+Markdown cells remove `<style>` and `<script>` tags for safety, but inline `style="…"` and `class="…"`
+work. For custom CSS, use a `%%html` cell (and scope rules under a class) or the lesson's
+`show_html()` helper, which keeps CSS in a sandbox.
+
+## Things to know about JupyterLite
+
+- Student edits are saved **in their browser** only. To keep their work, they should use
+  File → Download.
+- The first launch downloads Python (a few MB), so it takes a few seconds.
+- `%pip install <package>` works for pure-Python packages and for packages ported to Pyodide
+  (numpy, pandas, matplotlib and others).
