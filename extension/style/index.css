@@ -244,6 +244,11 @@ body[data-jp-theme-light='false'] .course-objectives li::before {
   color: #0f172a;
 }
 
+/* The playing state keeps its red background, so its icon stays white. */
+body[data-jp-theme-light='false'] .jp-course-playing > .jp-course-play {
+  color: #fff;
+}
+
 body[data-jp-theme-light='false'] .jp-Cell.jp-course-playing {
   background: color-mix(in srgb, var(--course-accent) 14%, transparent);
 }

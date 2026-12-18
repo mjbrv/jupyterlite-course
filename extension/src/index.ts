@@ -557,10 +557,22 @@ const branding: JupyterFrontEndPlugin<void> = {
       return true;
     };
 
-    // Keep the tab title as "<page> - <brand>" instead of "<page> - JupyterLab".
+    // JupyterLab titles look like "JupyterLab", "JupyterLab (workspace)" or
+    // "<document> - JupyterLab". Only that app-name segment is replaced, so a
+    // document called "JupyterLab-tips.ipynb" keeps its name.
+    const APP_NAME = /(^| - )JupyterLab(?= \(|$)/;
     const applyTitle = (): void => {
-      if (name && document.title.includes('JupyterLab')) {
-        document.title = document.title.replace(/JupyterLab/g, name);
+      if (!name) {
+        return;
+      }
+      const next = document.title.replace(
+        APP_NAME,
+        (_match, prefix: string) => prefix + name
+      );
+      // Assigning the title fires the observer below again; only assign on a
+      // real change so a brand name containing "JupyterLab" cannot loop.
+      if (next !== document.title) {
+        document.title = next;
       }
     };
 
@@ -616,8 +628,18 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
       btn.setAttribute('aria-label', btn.title);
     };
 
-    btn.addEventListener('click', () => {
-      void themes.setTheme(isDark() ? LIGHT_THEME : DARK_THEME);
+    btn.addEventListener('click', async () => {
+      const target = isDark() ? LIGHT_THEME : DARK_THEME;
+      // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
+      // follows the OS, so a manual switch must turn that mode off first.
+      const ADAPTIVE = 'apputils:adaptive-theme';
+      if (
+        app.commands.hasCommand(ADAPTIVE) &&
+        app.commands.isToggled(ADAPTIVE)
+      ) {
+        await app.commands.execute(ADAPTIVE);
+      }
+      await themes.setTheme(target);
     });
     themes.themeChanged.connect(render);
     render();

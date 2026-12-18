@@ -16,7 +16,13 @@ distribution/
 
 ## Install (from the course-site folder)
 
+You need Python 3.10+ and Node.js 20+. A virtual environment keeps Course Lab separate from
+your other Python installs:
+
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install "jupyterlab>=4.7,<5"          # provides jlpm, needed to build the extension
 cd extension; jlpm install; jlpm build; cd ..
 pip install ./extension ./distribution
 ```
