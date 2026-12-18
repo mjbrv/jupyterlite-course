@@ -9,6 +9,7 @@ course-site/
 │   ├── lesson-01-html-and-css.ipynb
 │   └── audio/welcome.mp3
 ├── extension/                       ← the Course Kit extension (▶ buttons + course theme)
+├── distribution/                    ← "Course Lab": desktop JupyterLab + Course Kit + branding
 ├── jupyter_lite_config.json
 ├── requirements.txt
 └── .github/workflows/deploy.yml     ← builds and publishes to GitHub Pages

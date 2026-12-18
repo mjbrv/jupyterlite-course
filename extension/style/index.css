@@ -218,3 +218,83 @@
   color: #fff;
   background: var(--course-accent);
 }
+
+/* ---------- Branding (only used when a brand logo is configured) ---------- */
+#jp-MainLogo .ck-brand-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- Dark themes ----------
+   JupyterLab sets data-jp-theme-light="false" on <body> for any dark theme.
+   Brighter accents keep borders, buttons and highlights readable on dark backgrounds. */
+body[data-jp-theme-light='false'] {
+  --course-accent: #818cf8;
+  --course-accent-2: #2dd4bf;
+  --course-tip: #2dd4bf;
+  --course-warn: #fbbf24;
+  --course-note: #60a5fa;
+}
+
+body[data-jp-theme-light='false'] .jp-course-play,
+body[data-jp-theme-light='false'] .jp-course-lesson-btn,
+body[data-jp-theme-light='false'] .course-objectives li::before {
+  color: #0f172a;
+}
+
+/* The playing state keeps its red background, so its icon stays white. */
+body[data-jp-theme-light='false'] .jp-course-playing > .jp-course-play {
+  color: #fff;
+}
+
+body[data-jp-theme-light='false'] .jp-Cell.jp-course-playing {
+  background: color-mix(in srgb, var(--course-accent) 14%, transparent);
+}
+
+body[data-jp-theme-light='false'] .course-tip {
+  background: color-mix(in srgb, var(--course-tip) 14%, transparent);
+}
+
+body[data-jp-theme-light='false'] .course-warning {
+  background: color-mix(in srgb, var(--course-warn) 14%, transparent);
+}
+
+body[data-jp-theme-light='false'] .course-note {
+  background: color-mix(in srgb, var(--course-note) 14%, transparent);
+}
+
+body[data-jp-theme-light='false'] .course-card {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+body[data-jp-theme-light='false'] .course-hero {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Light / dark toggle in the top bar ---------- */
+.ck-theme-toggle {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 6px;
+}
+
+.ck-theme-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--jp-ui-font-color1);
+  background: transparent;
+}
+
+.ck-theme-toggle button:hover {
+  background: var(--jp-layout-color2);
+}

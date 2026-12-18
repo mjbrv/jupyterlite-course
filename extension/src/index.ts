@@ -13,7 +13,7 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
-import { InputDialog, Notification } from '@jupyterlab/apputils';
+import { InputDialog, IThemeManager, Notification } from '@jupyterlab/apputils';
 import { Cell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
@@ -521,4 +521,131 @@ const plugin: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default plugin;
+/**
+ * Branding: replaces the top-left logo and the browser tab title.
+ *
+ * Turned on only when the page config sets one of these (a distribution ships them in
+ * etc/jupyter/labconfig/page_config.json; JupyterLite reads them from jupyter-lite.json):
+ *   "courseKitBrandName": "Course Lab"
+ *   "courseKitLogo": "data:image/svg+xml,..."   (any image URL)
+ * With neither set, the stock look is left alone.
+ */
+const branding: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:branding',
+  description: 'Replaces the logo and tab title with your own brand.',
+  autoStart: true,
+  activate: (app: JupyterFrontEnd) => {
+    const name = PageConfig.getOption('courseKitBrandName');
+    const logo = PageConfig.getOption('courseKitLogo');
+    if (!name && !logo) {
+      return;
+    }
+
+    const applyLogo = (): boolean => {
+      const host = document.getElementById('jp-MainLogo');
+      if (!host || !logo) {
+        return !!host;
+      }
+      const img = document.createElement('img');
+      img.src = logo;
+      img.alt = name || 'Logo';
+      img.className = 'ck-brand-logo';
+      host.replaceChildren(img);
+      if (name) {
+        host.title = name;
+      }
+      return true;
+    };
+
+    // JupyterLab titles look like "JupyterLab", "JupyterLab (workspace)" or
+    // "<document> - JupyterLab". Only that app-name segment is replaced, so a
+    // document called "JupyterLab-tips.ipynb" keeps its name.
+    const APP_NAME = /(^| - )JupyterLab(?= \(|$)/;
+    const applyTitle = (): void => {
+      if (!name) {
+        return;
+      }
+      const next = document.title.replace(
+        APP_NAME,
+        (_match, prefix: string) => prefix + name
+      );
+      // Assigning the title fires the observer below again; only assign on a
+      // real change so a brand name containing "JupyterLab" cannot loop.
+      if (next !== document.title) {
+        document.title = next;
+      }
+    };
+
+    void app.restored.then(() => {
+      if (!applyLogo()) {
+        // The stock logo may be added a moment later; retry briefly.
+        let tries = 0;
+        const timer = window.setInterval(() => {
+          if (applyLogo() || ++tries > 20) {
+            window.clearInterval(timer);
+          }
+        }, 250);
+      }
+      applyTitle();
+      const titleEl = document.querySelector('title');
+      if (titleEl) {
+        new MutationObserver(applyTitle).observe(titleEl, { childList: true });
+      }
+    });
+  }
+};
+
+const ICON_SUN =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>';
+const ICON_MOON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>';
+
+const LIGHT_THEME = 'JupyterLab Light';
+const DARK_THEME = 'JupyterLab Dark';
+
+/** A sun / moon button in the top bar that switches between light and dark. */
+const themeToggle: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:theme-toggle',
+  description: 'One-click light / dark mode switch in the top bar.',
+  autoStart: true,
+  requires: [IThemeManager],
+  activate: (app: JupyterFrontEnd, themes: IThemeManager) => {
+    const host = new Widget();
+    host.id = 'ck-theme-toggle';
+    host.addClass('ck-theme-toggle');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    host.node.appendChild(btn);
+
+    const isDark = () =>
+      !!themes.theme && !themes.isLight(themes.theme);
+
+    const render = () => {
+      const dark = isDark();
+      // Show what a click will switch to.
+      btn.innerHTML = dark ? ICON_SUN : ICON_MOON;
+      btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      btn.setAttribute('aria-label', btn.title);
+    };
+
+    btn.addEventListener('click', async () => {
+      const target = isDark() ? LIGHT_THEME : DARK_THEME;
+      // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
+      // follows the OS, so a manual switch must turn that mode off first.
+      const ADAPTIVE = 'apputils:adaptive-theme';
+      if (
+        app.commands.hasCommand(ADAPTIVE) &&
+        app.commands.isToggled(ADAPTIVE)
+      ) {
+        await app.commands.execute(ADAPTIVE);
+      }
+      await themes.setTheme(target);
+    });
+    themes.themeChanged.connect(render);
+    render();
+
+    app.shell.add(host, 'top', { rank: 900 });
+  }
+};
+
+export default [plugin, branding, themeToggle];
