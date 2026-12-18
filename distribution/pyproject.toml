@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.5.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "course-lab"
+version = "0.1.0"
+description = "JupyterLab with the Course Kit, custom branding and default settings."
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.10"
+dependencies = [
+    "jupyterlab>=4.7,<5",
+    "jupyterlab_course_kit>=0.1.0",
+]
+
+[project.scripts]
+course-lab = "course_lab.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["course_lab"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+# Default settings for every user of this install.
+"config/settings/overrides.json" = "share/jupyter/lab/settings/overrides.json"
+# Branding (name and logo), read by the Course Kit.
+"config/labconfig/page_config.json" = "etc/jupyter/labconfig/page_config.json"
