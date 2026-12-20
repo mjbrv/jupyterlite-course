@@ -18,7 +18,20 @@ import { Cell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
+import {
+  bugIcon,
+  buildIcon,
+  extensionIcon,
+  folderIcon,
+  notebookIcon,
+  runningIcon,
+  tocIcon
+} from '@jupyterlab/ui-components';
 import { Widget } from '@lumino/widgets';
+
+import { splitIntoChunks, toSpeakableText } from './narration';
+import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
+import { brandTitle } from './title';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
 const META_KEY = 'course';
@@ -56,45 +69,6 @@ function getMeta(cell: Cell): ICourseMeta | null {
     return null;
   }
   return meta;
-}
-
-/** Turn markdown / HTML / code into something sensible to read aloud. */
-function toSpeakableText(src: string): string {
-  return src
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/^%%?\w+.*$/gm, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*([-*+]|\d+\.)\s+/gm, '')
-    .replace(/[#*_`>|~]+/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** Chrome stops long utterances after ~15s, so speak in sentence-sized pieces. */
-function splitIntoChunks(text: string, max = 180): string[] {
-  const sentences = text.split(/(?<=[.!?;:])\s+/);
-  const chunks: string[] = [];
-  let current = '';
-  for (const s of sentences) {
-    if ((current + ' ' + s).trim().length > max && current) {
-      chunks.push(current.trim());
-      current = s;
-    } else {
-      current = (current + ' ' + s).trim();
-    }
-  }
-  if (current.trim()) {
-    chunks.push(current.trim());
-  }
-  return chunks;
 }
 
 function pickVoice(lang: string): SpeechSynthesisVoice | null {
@@ -541,6 +515,23 @@ const branding: JupyterFrontEndPlugin<void> = {
       return;
     }
 
+    // Loading screen: JupyterLab shows an orange planet with three moons while it
+    // starts. Keep the animation, but put the brand logo in the middle and use the
+    // Course Kit colours. This runs before any theme has loaded, so the colours
+    // are written out here instead of read from theme variables.
+    if (logo) {
+      const safeLogo = logo.replace(/["\\\n\r]/g, c => encodeURIComponent(c));
+      const style = document.createElement('style');
+      style.id = 'ck-splash-brand';
+      style.textContent =
+        `#jupyterlab-splash #main-logo { background: url("${safeLogo}") center / 84px no-repeat; }` +
+        '#jupyterlab-splash #main-logo > svg { opacity: 0; }' +
+        '#jupyterlab-splash.light { background-color: #eceef5; }' +
+        '#jupyterlab-splash.dark { background-color: #0a0d16; }' +
+        '#jupyterlab-splash#jupyterlab-splash #galaxy .planet { background-color: #818cf8; }';
+      document.head.appendChild(style);
+    }
+
     const applyLogo = (): boolean => {
       const host = document.getElementById('jp-MainLogo');
       if (!host || !logo) {
@@ -557,18 +548,11 @@ const branding: JupyterFrontEndPlugin<void> = {
       return true;
     };
 
-    // JupyterLab titles look like "JupyterLab", "JupyterLab (workspace)" or
-    // "<document> - JupyterLab". Only that app-name segment is replaced, so a
-    // document called "JupyterLab-tips.ipynb" keeps its name.
-    const APP_NAME = /(^| - )JupyterLab(?= \(|$)/;
     const applyTitle = (): void => {
       if (!name) {
         return;
       }
-      const next = document.title.replace(
-        APP_NAME,
-        (_match, prefix: string) => prefix + name
-      );
+      const next = brandTitle(document.title, name);
       // Assigning the title fires the observer below again; only assign on a
       // real change so a brand name containing "JupyterLab" cannot loop.
       if (next !== document.title) {
@@ -600,8 +584,90 @@ const ICON_SUN =
 const ICON_MOON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>';
 
-const LIGHT_THEME = 'JupyterLab Light';
-const DARK_THEME = 'JupyterLab Dark';
+/**
+ * Themes: "Course Kit Light" and "Course Kit Dark".
+ *
+ * Each one loads the matching stock JupyterLab theme and then marks the page with
+ * `data-ck-theme="light|dark"`. The rules in style/theme.css and style/chrome.css
+ * are scoped to that attribute, so they restyle JupyterLab only while a Course Kit
+ * theme is active. Picking a stock theme in Settings → Theme brings the stock look
+ * back. New JupyterLab variables keep their stock values until overridden here.
+ */
+const themes: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:themes',
+  description: 'Adds the Course Kit light and dark themes.',
+  autoStart: true,
+  requires: [IThemeManager],
+  activate: (_app: JupyterFrontEnd, manager: IThemeManager) => {
+    const brand = PageConfig.getOption('courseKitBrandName') || 'Course Kit';
+    const register = (name: string, mode: 'light' | 'dark'): void => {
+      manager.register({
+        name,
+        displayName: `${brand} ${mode === 'light' ? 'Light' : 'Dark'}`,
+        isLight: mode === 'light',
+        themeScrollbars: mode === 'dark',
+        load: async () => {
+          await manager.loadCSS(
+            `@jupyterlab/theme-${mode}-extension/index.css`
+          );
+          document.documentElement.dataset.ckTheme = mode;
+        },
+        unload: async () => {
+          delete document.documentElement.dataset.ckTheme;
+        }
+      });
+    };
+    register(LIGHT_THEME, 'light');
+    register(DARK_THEME, 'dark');
+  }
+};
+
+/** Wraps outline shapes in the markup JupyterLab's icon colours expect. */
+const outline = (shapes: string, selectable = true): string =>
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" viewBox="0 0 24 24" fill="none">' +
+  `<g class="jp-icon3${selectable ? ' jp-icon-selectable' : ''}" stroke="#616161" ` +
+  'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  shapes +
+  '</g></svg>';
+
+/**
+ * Icons: replaces the notebook icon and the sidebar icons with the Course Kit set.
+ * JupyterLab draws every use of an icon from the same object, so swapping the
+ * artwork here changes it in the file list, the tabs, the launcher and the sidebars.
+ */
+const icons: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:icons',
+  description: 'Replaces the notebook and sidebar icons.',
+  autoStart: true,
+  activate: () => {
+    notebookIcon.svgstr =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" viewBox="0 0 24 24">' +
+      '<path class="jp-notebook-icon-color jp-icon-selectable" fill="#4f46e5" fill-rule="evenodd" ' +
+      'd="M6.5 2h11A3.5 3.5 0 0 1 21 5.5v13a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 18.5v-13A3.5 3.5 0 0 1 6.5 2Z' +
+      'M7.5 7v2h9V7ZM7.5 11v2h9v-2ZM7.5 15v2h5.5v-2Z"/></svg>';
+    folderIcon.svgstr = outline(
+      '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6a2 2 0 0 1 1.5.7l1 1.1a2 2 0 0 0 1.5.7h5.4A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17Z"/>'
+    );
+    runningIcon.svgstr = outline(
+      '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+      false
+    );
+    tocIcon.svgstr = outline(
+      '<path d="M9 6h11M9 12h11M9 18h11"/><path stroke-width="2.6" d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'
+    );
+    buildIcon.svgstr = outline(
+      '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+      false
+    );
+    extensionIcon.svgstr = outline(
+      '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 4.5v6M13.5 7.5h6"/>',
+      false
+    );
+    bugIcon.svgstr = outline(
+      '<rect x="8" y="8" width="8" height="12" rx="4"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M9.3 4.5l1.2 1.5M14.7 4.5l-1.2 1.5M12 12v8M4 13h4M16 13h4M5 8.5l3 1.5M19 8.5l-3 1.5M5 19l3-2M19 19l-3-2"/>'
+    );
+  }
+};
 
 /** A sun / moon button in the top bar that switches between light and dark. */
 const themeToggle: JupyterFrontEndPlugin<void> = {
@@ -629,7 +695,7 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
     };
 
     btn.addEventListener('click', async () => {
-      const target = isDark() ? LIGHT_THEME : DARK_THEME;
+      const target = oppositeTheme(themes.theme, isDark());
       // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
       // follows the OS, so a manual switch must turn that mode off first.
       const ADAPTIVE = 'apputils:adaptive-theme';
@@ -648,4 +714,4 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default [plugin, branding, themeToggle];
+export default [plugin, branding, themes, icons, themeToggle];

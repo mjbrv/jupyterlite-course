@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Course Kit themes — the frame around the work area
+
+   Scoped to data-ck-theme, so it applies only under a Course Kit theme.
+   Unlike theme.css, these rules name JupyterLab's own classes, so look the app
+   over after a JupyterLab upgrade.
+   ========================================================================== */
+
+:root[data-ck-theme='light'] {
+  /* Accent used for text and icons on the plain background. */
+  --ck-accent-ink: var(--jp-brand-color1);
+  --ck-accent-wash: color-mix(in srgb, var(--jp-brand-color1) 12%, transparent);
+  --ck-pop-shadow: 0 10px 30px rgba(15, 18, 34, 0.14),
+    0 2px 6px rgba(15, 18, 34, 0.08);
+}
+
+:root[data-ck-theme='dark'] {
+  --ck-accent-ink: #a5b4fc;
+  --ck-accent-wash: color-mix(in srgb, var(--jp-brand-color2) 20%, transparent);
+  --ck-pop-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- One calm background behind everything ---------- */
+:root[data-ck-theme] body,
+:root[data-ck-theme] #main,
+:root[data-ck-theme] #jp-top-panel,
+:root[data-ck-theme] #jp-menu-panel,
+:root[data-ck-theme] #jp-menu-panel .lm-MenuBar,
+:root[data-ck-theme] #jp-top-bar,
+:root[data-ck-theme] #jp-main-statusbar,
+:root[data-ck-theme] .jp-SideBar {
+  background: var(--ck-frame);
+}
+
+:root[data-ck-theme] #jp-top-panel,
+:root[data-ck-theme] .jp-SideBar,
+:root[data-ck-theme] .jp-SideBar .lm-TabBar-content,
+:root[data-ck-theme] #jp-main-statusbar {
+  border: none;
+  box-shadow: none;
+}
+
+/* ---------- Side bars: icon buttons, the open one tinted ---------- */
+:root[data-ck-theme] .jp-SideBar .lm-TabBar-tab {
+  margin: 2px 3px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+:root[data-ck-theme] .jp-SideBar .lm-TabBar-tab:hover:not(.lm-mod-current) {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+}
+
+:root[data-ck-theme] .jp-SideBar .lm-TabBar-tab.lm-mod-current {
+  background: var(--ck-accent-wash);
+}
+
+:root[data-ck-theme] .jp-SideBar .lm-mod-current .jp-icon3[stroke] {
+  stroke: var(--ck-accent-ink);
+}
+
+:root[data-ck-theme] .jp-SideBar .lm-mod-current .jp-icon3[fill] {
+  fill: var(--ck-accent-ink);
+}
+
+/* ---------- Panels float on the background as rounded cards ---------- */
+:root[data-ck-theme] #jp-left-stack,
+:root[data-ck-theme] #jp-right-stack {
+  border-radius: var(--ck-radius);
+  overflow: hidden;
+}
+
+:root[data-ck-theme] .lm-DockPanel-widget {
+  border: none;
+  border-radius: 0 var(--ck-radius) var(--ck-radius) var(--ck-radius);
+  overflow: hidden;
+}
+
+/* ---------- Document tabs ---------- */
+:root[data-ck-theme] .lm-DockPanel-tabBar {
+  border: none;
+  overflow: visible;
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-tab {
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--jp-ui-font-color2);
+  transition: background 0.12s ease;
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-tab:hover:not(.lm-mod-current) {
+  background: color-mix(in srgb, var(--jp-layout-color1) 55%, transparent);
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-tab.lm-mod-current {
+  background: var(--jp-layout-color1);
+  color: var(--jp-ui-font-color0);
+}
+
+/* The stock full-width accent line becomes a short pill on the active tab. */
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-tab.lm-mod-current::before {
+  display: none;
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-tab.jp-mod-current::before {
+  display: block;
+  left: 12px;
+  right: 12px;
+  width: auto;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--jp-brand-color1);
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-addButton {
+  margin-left: 4px;
+  border-radius: 6px;
+  background: transparent;
+}
+
+:root[data-ck-theme] .lm-DockPanel-tabBar .lm-TabBar-addButton:hover {
+  background: var(--jp-layout-color1);
+}
+
+/* ---------- File browser ---------- */
+/* Rows are inset from the panel edge so the selected one reads as a rounded pill.
+   The inset comes from the list's padding: a row is as wide as the list's inside. */
+:root[data-ck-theme] .jp-DirListing-content {
+  box-sizing: border-box;
+  padding: 2px 4px;
+}
+
+:root[data-ck-theme] .jp-DirListing-item {
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 6px;
+}
+
+/* JupyterLab turns a selected row's icon white only if it is a filled shape. The
+   Course Kit folder is an outline, so it needs the same for its stroke. */
+:root[data-ck-theme] .jp-DirListing-item.jp-mod-selected .jp-icon-selectable[stroke] {
+  stroke: #fff;
+}
+
+/* The "new" button is a solid accent block in both themes, so its plus stays white. */
+:root[data-ck-theme]
+  .jp-FileBrowser-toolbar
+  .jp-ToolbarButtonComponent[data-command='launcher:create']
+  .jp-icon3[fill] {
+  fill: #fff;
+}
+
+:root[data-ck-theme] .jp-DirListing-header {
+  border-top-color: transparent;
+  border-bottom-color: var(--jp-border-color3);
+}
+
+:root[data-ck-theme] .jp-BreadCrumbs {
+  border-radius: 6px;
+}
+
+/* ---------- Notebook ---------- */
+:root[data-ck-theme] .jp-Toolbar {
+  border-bottom-color: var(--jp-border-color2);
+}
+
+:root[data-ck-theme] .jp-Cell .jp-InputArea-editor {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* Code fonts such as Cascadia Code merge "</" or "!=" into one glyph. Learners
+   should see exactly the characters they type, so that is switched off. */
+:root[data-ck-theme] .cm-content,
+:root[data-ck-theme] pre,
+:root[data-ck-theme] code {
+  font-variant-ligatures: none;
+}
+
+:root[data-ck-theme] .jp-RenderedHTMLCommon :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+:root[data-ck-theme] .jp-RenderedHTMLCommon pre {
+  border-radius: 8px;
+}
+
+/* The cell's own buttons sit on a small card, so they stay readable over a
+   banner or an image instead of being drawn straight onto it. */
+:root[data-ck-theme] .jp-cell-toolbar {
+  padding: 1px 4px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 8px;
+  background: var(--jp-layout-color1);
+  box-shadow: 0 2px 8px rgba(15, 18, 34, 0.1);
+}
+
+/* ---------- Menus, dialogs, launcher ---------- */
+:root[data-ck-theme] .lm-Menu {
+  padding: 4px 0;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 8px;
+  box-shadow: var(--ck-pop-shadow);
+}
+
+:root[data-ck-theme] .jp-Dialog-content {
+  border-radius: 12px;
+  box-shadow: var(--ck-pop-shadow);
+}
+
+:root[data-ck-theme] .jp-LauncherCard {
+  border: 1px solid var(--jp-border-color2);
+  border-radius: var(--ck-radius);
+  box-shadow: none;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+:root[data-ck-theme] .jp-LauncherCard:hover {
+  border-color: var(--jp-brand-color2);
+  background: var(--ck-accent-wash);
+  box-shadow: none;
+}

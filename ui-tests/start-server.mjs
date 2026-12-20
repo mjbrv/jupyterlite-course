@@ -1,0 +1,77 @@
+/**
+ * Starts Course Lab for the browser tests on a throwaway folder, with its own
+ * settings and workspaces, so a run never touches your lessons or preferences.
+ * Set COURSE_LAB_PYTHON to pick the Python that has Course Lab installed.
+ */
+import { spawn } from 'node:child_process';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { PORT, TOKEN } from './settings.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = dirname(here);
+const temp = join(here, '.tmp');
+const work = join(temp, 'work');
+
+rmSync(temp, { recursive: true, force: true });
+mkdirSync(join(work, '.git'), { recursive: true });
+writeFileSync(join(work, '.env'), 'EXAMPLE=1\n');
+cpSync(join(here, 'notebooks'), work, { recursive: true });
+writeFileSync(join(work, 'narration.wav'), silentWav(60));
+cpSync(join(repo, 'content', 'audio'), join(work, 'audio'), { recursive: true });
+const lesson = 'lesson-01-html-and-css.ipynb';
+cpSync(join(repo, 'content', lesson), join(work, lesson));
+
+/** A silent recording long enough that it is still playing when a test stops it. */
+function silentWav(seconds) {
+  const rate = 8000;
+  const samples = Buffer.alloc(rate * seconds, 128); // 8-bit mono; 128 is silence
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // one channel
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28); // bytes per second
+  header.writeUInt16LE(1, 32); // bytes per sample
+  header.writeUInt16LE(8, 34); // bits per sample
+  header.write('data', 36);
+  header.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([header, samples]);
+}
+
+const server = spawn(
+  process.env.COURSE_LAB_PYTHON ?? 'python',
+  [
+    '-m',
+    'course_lab',
+    work,
+    '--no-browser',
+    '--ip=localhost',
+    `--port=${PORT}`,
+    '--ServerApp.port_retries=0',
+    `--IdentityProvider.token=${TOKEN}`
+  ],
+  {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      JUPYTER_CONFIG_DIR: join(temp, 'config'),
+      JUPYTER_RUNTIME_DIR: join(temp, 'runtime'),
+      JUPYTERLAB_SETTINGS_DIR: join(temp, 'settings'),
+      JUPYTERLAB_WORKSPACES_DIR: join(temp, 'workspaces')
+    }
+  }
+);
+server.on('error', err => {
+  console.error(`Could not start Course Lab: ${err.message}`);
+  process.exit(1);
+});
+server.on('exit', code => process.exit(code ?? 1));
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => server.kill(signal));
+}

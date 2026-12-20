@@ -1,0 +1,7 @@
+{
+  "@jupyterlab/apputils-extension:themes": {
+    "theme": "Course Kit Light",
+    "preferred-light-theme": "Course Kit Light",
+    "preferred-dark-theme": "Course Kit Dark"
+  }
+}

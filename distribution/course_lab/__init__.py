@@ -1,3 +1,7 @@
-"""Course Lab: JupyterLab with the Course Kit, your branding and default settings."""
+"""Course Lab: JupyterLab with the Course Kit, your branding and default settings.
 
-__version__ = "0.1.0"
+The file browser lists `.env` and `.venv` so those course files are visible
+in the sidebar.
+"""
+
+__version__ = "0.2.0"

@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Course Kit themes — colours, fonts and corners
+
+   "Course Kit Light" and "Course Kit Dark" load the stock JupyterLab theme and
+   then set data-ck-theme="light|dark" on <html> (see `themes` in src/index.ts).
+   Everything here overrides the stock theme's own variables, so a variable that
+   is not listed keeps its stock value.
+
+   To rebrand: change the --jp-brand-color* values in both blocks below.
+   ========================================================================== */
+
+/* ---------- Shared by light and dark ---------- */
+:root[data-ck-theme] {
+  /* Corners: small controls use --jp-border-radius, panels and cells use --ck-radius. */
+  --jp-border-radius: 6px;
+  --ck-radius: 10px;
+
+  /* Fonts. Nothing is bundled: each list falls back to a font the system has. */
+  --jp-ui-font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui,
+    -apple-system, 'Helvetica Neue', arial, sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol';
+  --jp-content-font-family: var(--jp-ui-font-family);
+  --jp-code-font-family-default: 'JetBrains Mono', 'Cascadia Code',
+    'Cascadia Mono', 'SF Mono', menlo, consolas, 'DejaVu Sans Mono', monospace;
+  --jp-code-font-family: var(--jp-code-font-family-default);
+  --jp-cell-prompt-font-family: var(--jp-code-font-family-default);
+  --jp-content-font-size1: 15px;
+  --jp-content-line-height: 1.65;
+
+  /* One accent everywhere: anything that was Jupyter blue or orange follows the brand. */
+  --jp-notebook-icon-color: var(--jp-brand-color1);
+  --jp-switch-true-position-color: var(--jp-brand-color1);
+  --jp-focus-outline-color: var(--jp-brand-color2);
+  --jp-accept-color-normal: var(--jp-brand-color1);
+  --jp-accept-color-hover: var(--jp-brand-color0);
+  --jp-accept-color-active: var(--jp-brand-color0);
+  --jp-accept-outline-color: var(--jp-brand-color2);
+  --jp-input-box-shadow: inset 0 0 2px var(--jp-brand-color2);
+  --jp-cell-editor-box-shadow: inset 0 0 2px var(--jp-brand-color2);
+  --jp-input-active-box-shadow-color: color-mix(
+    in srgb,
+    var(--jp-brand-color1) 30%,
+    transparent
+  );
+  --jp-toolbar-box-shadow: none;
+}
+
+/* ---------- Light ---------- */
+:root[data-ck-theme='light'] {
+  /* The app background that shows between the panels. */
+  --ck-frame: #eceef5;
+
+  --jp-brand-color0: #3730a3;
+  --jp-brand-color1: #4f46e5;
+  --jp-brand-color2: #818cf8;
+  --jp-brand-color3: #c7d2fe;
+  --jp-brand-color4: #eef2ff;
+
+  --jp-layout-color0: #fff;
+  --jp-layout-color1: #fff;
+  --jp-layout-color2: #f1f3f9;
+  --jp-layout-color3: #d5d9e6;
+  --jp-layout-color4: #7b8299;
+  --jp-inverse-layout-color0: #0f1222;
+  --jp-inverse-layout-color1: #1b2033;
+  --jp-inverse-layout-color2: #333a52;
+  --jp-inverse-layout-color3: #545c75;
+  --jp-inverse-layout-color4: #7b8299;
+
+  --jp-border-color0: #c3c8d8;
+  --jp-border-color1: #d5d9e6;
+  --jp-border-color2: #e3e6ef;
+  --jp-border-color3: #eef0f6;
+  --jp-inverse-border-color: #7b8299;
+
+  --jp-ui-font-color0: #0f1222;
+  --jp-ui-font-color1: rgba(15, 18, 34, 0.88);
+  --jp-ui-font-color2: rgba(15, 18, 34, 0.62);
+  --jp-ui-font-color3: rgba(15, 18, 34, 0.42);
+  --jp-content-font-color0: #0f1222;
+  --jp-content-font-color1: rgba(15, 18, 34, 0.9);
+  --jp-content-font-color2: rgba(15, 18, 34, 0.62);
+  --jp-content-font-color3: rgba(15, 18, 34, 0.42);
+  --jp-content-link-color: #4338ca;
+  --jp-content-link-visited-color: #7e22ce;
+
+  --jp-cell-editor-background: #f6f7fb;
+  --jp-cell-editor-border-color: #e3e6ef;
+  --jp-cell-editor-active-background: #fff;
+  --jp-cell-prompt-not-active-font-color: #545c75;
+  --jp-notebook-multiselected-color: #eef2ff;
+  --jp-rendermime-table-row-background: #f6f7fb;
+  --jp-rendermime-table-row-hover-background: #eef2ff;
+  --jp-toolbar-active-background: #e3e6ef;
+  --jp-input-background: #f6f7fb;
+  --jp-input-border-color: #c3c8d8;
+  --jp-editor-selected-background: #e3e6ef;
+  --jp-editor-selected-focused-background: #dcdcfb;
+
+  /* Code colours */
+  --jp-mirror-editor-keyword-color: #7c3aed;
+  --jp-mirror-editor-builtin-color: #0e7490;
+  --jp-mirror-editor-def-color: #2563eb;
+  --jp-mirror-editor-variable-color: #1b2033;
+  --jp-mirror-editor-variable-2-color: #0369a1;
+  --jp-mirror-editor-variable-3-color: #0f766e;
+  --jp-mirror-editor-property-color: #0369a1;
+  --jp-mirror-editor-punctuation-color: #545c75;
+  --jp-mirror-editor-operator-color: #be185d;
+  --jp-mirror-editor-number-color: #b45309;
+  --jp-mirror-editor-atom-color: #b45309;
+  --jp-mirror-editor-string-color: #15803d;
+  --jp-mirror-editor-string-2-color: #0f766e;
+  --jp-mirror-editor-comment-color: #7b8299;
+  --jp-mirror-editor-meta-color: #7c3aed;
+  --jp-mirror-editor-qualifier-color: #545c75;
+  --jp-mirror-editor-bracket-color: #7b8299;
+  --jp-mirror-editor-tag-color: #be185d;
+  --jp-mirror-editor-attribute-color: #2563eb;
+  --jp-mirror-editor-header-color: #3730a3;
+  --jp-mirror-editor-quote-color: #15803d;
+  --jp-mirror-editor-link-color: #2563eb;
+  --jp-mirror-editor-error-color: #dc2626;
+  --jp-mirror-editor-hr-color: #9aa1b5;
+}
+
+/* ---------- Dark ---------- */
+:root[data-ck-theme='dark'] {
+  --ck-frame: #0a0d16;
+
+  /* color1 sits under white text (selected rows, primary buttons), so it stays deep. */
+  --jp-brand-color0: #4f46e5;
+  --jp-brand-color1: #6366f1;
+  --jp-brand-color2: #818cf8;
+  --jp-brand-color3: #c7d2fe;
+  --jp-brand-color4: #eef2ff;
+
+  --jp-layout-color0: #101422;
+  --jp-layout-color1: #141929;
+  --jp-layout-color2: #1e2538;
+  --jp-layout-color3: #2c344b;
+  --jp-layout-color4: #4a5370;
+  --jp-inverse-layout-color0: #fff;
+  --jp-inverse-layout-color1: #f1f3f9;
+  --jp-inverse-layout-color2: #dfe3ee;
+  --jp-inverse-layout-color3: #b4bbcf;
+  --jp-inverse-layout-color4: #7f88a3;
+
+  --jp-border-color0: #3a4360;
+  --jp-border-color1: #2f3750;
+  --jp-border-color2: #252c41;
+  --jp-border-color3: #1a2032;
+  --jp-inverse-border-color: #7f88a3;
+
+  --jp-ui-font-color0: #fff;
+  --jp-ui-font-color1: rgba(233, 236, 245, 0.92);
+  --jp-ui-font-color2: rgba(233, 236, 245, 0.64);
+  --jp-ui-font-color3: rgba(233, 236, 245, 0.42);
+  --jp-ui-inverse-font-color0: #fff;
+  --jp-ui-inverse-font-color1: #fff;
+  --jp-ui-inverse-font-color2: rgba(255, 255, 255, 0.7);
+  --jp-ui-inverse-font-color3: rgba(255, 255, 255, 0.5);
+  --jp-content-font-color0: #fff;
+  --jp-content-font-color1: rgba(233, 236, 245, 0.95);
+  --jp-content-font-color2: rgba(233, 236, 245, 0.7);
+  --jp-content-font-color3: rgba(233, 236, 245, 0.5);
+  --jp-content-link-color: #a5b4fc;
+  --jp-content-link-visited-color: #d8b4fe;
+  --jp-content-link-hover-color: #c7d2fe;
+
+  --jp-cell-editor-background: #0c101b;
+  --jp-cell-editor-border-color: #252c41;
+  --jp-cell-editor-active-background: #0c101b;
+  --jp-cell-prompt-not-active-font-color: #7f88a3;
+  --jp-notebook-multiselected-color: rgba(99, 102, 241, 0.22);
+  --jp-rendermime-table-row-background: #141929;
+  --jp-rendermime-table-row-hover-background: rgba(99, 102, 241, 0.16);
+  --jp-toolbar-active-background: #1e2538;
+  --jp-input-background: #1e2538;
+  --jp-input-border-color: #3a4360;
+  --jp-editor-selected-background: #1e2538;
+  --jp-editor-selected-focused-background: rgba(99, 102, 241, 0.35);
+
+  /* Code colours */
+  --jp-mirror-editor-keyword-color: #c4b5fd;
+  --jp-mirror-editor-builtin-color: #67e8f9;
+  --jp-mirror-editor-def-color: #93c5fd;
+  --jp-mirror-editor-variable-color: #e2e6f0;
+  --jp-mirror-editor-variable-2-color: #7dd3fc;
+  --jp-mirror-editor-variable-3-color: #5eead4;
+  --jp-mirror-editor-property-color: #7dd3fc;
+  --jp-mirror-editor-punctuation-color: #9aa3bd;
+  --jp-mirror-editor-operator-color: #f9a8d4;
+  --jp-mirror-editor-number-color: #fdba74;
+  --jp-mirror-editor-atom-color: #fdba74;
+  --jp-mirror-editor-string-color: #86efac;
+  --jp-mirror-editor-string-2-color: #5eead4;
+  --jp-mirror-editor-comment-color: #7f88a3;
+  --jp-mirror-editor-meta-color: #c4b5fd;
+  --jp-mirror-editor-qualifier-color: #9aa3bd;
+  --jp-mirror-editor-bracket-color: #9aa3bd;
+  --jp-mirror-editor-tag-color: #f9a8d4;
+  --jp-mirror-editor-attribute-color: #93c5fd;
+  --jp-mirror-editor-header-color: #c7d2fe;
+  --jp-mirror-editor-quote-color: #86efac;
+  --jp-mirror-editor-link-color: #93c5fd;
+  --jp-mirror-editor-error-color: #f87171;
+  --jp-mirror-editor-hr-color: #4a5370;
+}

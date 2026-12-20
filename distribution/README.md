@@ -35,6 +35,16 @@ course-lab D:\path\to\your\notebooks
 
 Any `jupyter lab` option works too, e.g. `course-lab . --port 8899`.
 
+The file browser sidebar shows `.env` and `.venv`. Other hidden names such as
+`.git` and `.ipynb_checkpoints` stay hidden, and a file can't be renamed to one, because it
+would vanish from the sidebar. `course_lab/contents.py` holds the list of names to show.
+This applies to the `course-lab` command only, not to `jupyter lab` in the same environment.
+
+## Update
+
+Build the extension again, then reinstall both packages together and restart Course Lab:
+`pip install ./extension ./distribution`.
+
 ## Change the name or logo
 
 Edit `brand/brand.json` or `brand/logo.svg`, then:
