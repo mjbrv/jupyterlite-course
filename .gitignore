@@ -8,3 +8,8 @@ extension/.yarn/
 *.egg-info/
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
+ui-tests/node_modules/
+ui-tests/.tmp/
+ui-tests/test-results/
+ui-tests/playwright-report/
