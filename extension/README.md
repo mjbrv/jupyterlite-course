@@ -4,6 +4,8 @@ A JupyterLab / JupyterLite extension for course notebooks:
 
 - **▶ play button on each cell** that has narration attached
 - **Play lesson** button in the notebook toolbar that narrates every cell in order
+- **Run button on every code cell**, with a plain status next to it (`Running…`, `Ran in 0.3 s`,
+  `Error`, `Stopped`); while a cell runs, the same button stops it
 - **Course theme** CSS classes (`course-hero`, `course-card`, `course-tip`, `course-note`,
   `course-warning`, `course-grid`, `course-objectives`, `course-badge`) usable in Markdown and `%%html` cells
 
@@ -39,7 +41,8 @@ screen shows it instead of the Jupyter planet.
 
 ## Settings
 
-Settings → Settings Editor → Course Kit: narration speed and language (e.g. `en-US`, `fr-FR`).
+Settings → Settings Editor → Course Kit: narration speed and language (e.g. `en-US`, `fr-FR`),
+and whether code cells show the Run button.
 
 ## Build
 

@@ -58,8 +58,9 @@
   margin-left: 0;
 }
 
-/* Make room under the button for the code cell's [1]: prompt */
-.jp-CodeCell.jp-course-has-audio .jp-InputPrompt {
+/* Make room under the button for the code cell's [1]: prompt. With the Run bar
+   shown, the bar's row already gives the narration button its space. */
+.jp-CodeCell.jp-course-has-audio:not(.jp-course-has-run) .jp-InputPrompt {
   padding-top: 30px;
 }
 
@@ -105,6 +106,115 @@
   filter: brightness(1.1);
 }
 
+/* ---------- Run button on code cells ----------
+   A row above the editor: a labelled "Run" pill and a short status. It is a pill
+   with a word on it so it is not mistaken for the round narration button. */
+.jp-CodeCell.jp-course-has-run {
+  position: relative;
+  padding-top: calc(var(--jp-cell-padding) + 30px);
+}
+
+.jp-course-runbar {
+  position: absolute;
+  top: calc(var(--jp-cell-padding) + 2px);
+  /* Lines the row up with the left edge of the editor. */
+  left: calc(
+    var(--jp-cell-padding) + var(--jp-cell-collapser-width) +
+      var(--jp-cell-prompt-width)
+  );
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.jp-course-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 12px 0 9px;
+  border: 1px solid color-mix(in srgb, var(--course-accent) 40%, transparent);
+  border-radius: 999px !important;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: var(--course-run-ink);
+  background: color-mix(in srgb, var(--course-accent) 12%, transparent);
+  transition: background 0.12s ease;
+}
+
+.jp-course-run:hover {
+  background: color-mix(in srgb, var(--course-accent) 24%, transparent);
+}
+
+.jp-course-run:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* While the cell runs, the same button stops it. */
+.jp-course-runbar[data-state='running'] .jp-course-run {
+  border-color: color-mix(in srgb, var(--course-stop) 45%, transparent);
+  color: var(--course-stop);
+  background: color-mix(in srgb, var(--course-stop) 12%, transparent);
+}
+
+.jp-course-runbar[data-state='running'] .jp-course-run:hover {
+  background: color-mix(in srgb, var(--course-stop) 24%, transparent);
+}
+
+.jp-course-run-status {
+  color: var(--jp-ui-font-color2);
+  white-space: nowrap;
+}
+
+.jp-course-runbar[data-state='done'] .jp-course-run-status::before {
+  content: '\2713\00a0';
+  font-weight: 700;
+  color: var(--course-tip);
+}
+
+.jp-course-runbar[data-state='error'] .jp-course-run-status {
+  font-weight: 600;
+  color: var(--course-stop);
+}
+
+.jp-course-runbar[data-state='error'] .jp-course-run-status::before {
+  content: '\2715\00a0';
+}
+
+.jp-course-runbar[data-state='running'] .jp-course-run-status {
+  animation: jp-course-running 1.2s ease-in-out infinite;
+}
+
+@keyframes jp-course-running {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-course-runbar[data-state='running'] .jp-course-run-status {
+    animation: none;
+  }
+}
+
+/* Nothing to press on paper. */
+@media print {
+  .jp-course-runbar,
+  .jp-course-play {
+    display: none;
+  }
+
+  .jp-CodeCell.jp-course-has-run {
+    padding-top: var(--jp-cell-padding);
+  }
+}
+
 /* ==========================================================================
    Course theme — classes you can use in Markdown and %%html cells
    e.g. <div class="course-tip">…</div>
@@ -116,6 +226,9 @@
   --course-warn: #d97706;
   --course-note: #2563eb;
   --course-radius: 12px;
+  /* Run button: the word on it, and the colour it takes while it reads "Stop". */
+  --course-run-ink: #4338ca;
+  --course-stop: #be123c;
 }
 
 .course-hero {
@@ -248,6 +361,8 @@ body[data-jp-theme-light='false'] {
   --course-tip: #2dd4bf;
   --course-warn: #fbbf24;
   --course-note: #60a5fa;
+  --course-run-ink: #c7d2fe;
+  --course-stop: #fb7185;
 }
 
 body[data-jp-theme-light='false'] .jp-course-play,

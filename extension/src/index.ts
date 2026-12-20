@@ -8,6 +8,7 @@
  *     "course": { "narration": true }               -> reads the cell's own text aloud
  * - A "Play lesson" button in the notebook toolbar narrates every cell in order.
  * - Right-click a cell to attach / change / remove narration (for course authors).
+ * - A "Run" button above every code cell, with a plain status ("Ran in 0.3 s").
  */
 import {
   JupyterFrontEnd,
@@ -16,7 +17,11 @@ import {
 import { InputDialog, IThemeManager, Notification } from '@jupyterlab/apputils';
 import { Cell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
-import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
+import {
+  INotebookTracker,
+  NotebookActions,
+  NotebookPanel
+} from '@jupyterlab/notebook';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import {
   bugIcon,
@@ -30,6 +35,7 @@ import {
 import { Widget } from '@lumino/widgets';
 
 import { splitIntoChunks, toSpeakableText } from './narration';
+import { RunState, runOutcome, runStatusText } from './runstatus';
 import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
 import { brandTitle } from './title';
 
@@ -223,6 +229,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const blobCache = new Map<string, string>();
     const decorated = new WeakSet<Cell>();
 
+    // ----- Run button state (see "Run button on code cells" below) -----
+    interface IRun {
+      state: RunState;
+      started: number;
+      ms: number;
+      /** Stop was pressed; the kernel has not stopped the cell yet. */
+      stopping?: boolean;
+    }
+    const runs = new WeakMap<Cell, IRun>();
+    let showRunButton = true;
+
     const player = new Player((cell, playing) => {
       cell.node.classList.toggle('jp-course-playing', playing);
       const btn = cell.node.querySelector<HTMLButtonElement>(
@@ -242,6 +259,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
           const apply = () => {
             player.rate = (s.get('voiceRate').composite as number) ?? 1;
             player.lang = (s.get('voiceLang').composite as string) || 'en-US';
+            const show = s.get('cellRunButton').composite !== false;
+            if (show !== showRunButton) {
+              showRunButton = show;
+              tracker.forEach(panel => decorate(panel));
+            }
           };
           apply();
           s.changed.connect(apply);
@@ -358,9 +380,161 @@ const plugin: JupyterFrontEndPlugin<void> = {
               player.stop();
             }
           });
+          watchRun(cell);
         }
         updateButton(panel, cell);
+        updateRunBar(panel, cell);
       }
+    }
+
+    // ----- Run button on code cells -----
+    // The bar holds a labelled Run button and a status. It is a pill with a word
+    // on it so it cannot be mistaken for the round narration button.
+
+    /** Record a new state for a cell and redraw its bar. */
+    function setRun(cell: Cell, state: RunState): void {
+      const run = runs.get(cell) ?? { state: 'idle', started: 0, ms: 0 };
+      if (state === 'running') {
+        run.started = Date.now();
+      } else if (run.state === 'running') {
+        run.ms = Date.now() - run.started;
+      }
+      run.state = state;
+      run.stopping = false;
+      runs.set(cell, run);
+      renderRunBar(cell);
+    }
+
+    function renderRunBar(cell: Cell): void {
+      const bar = cell.node.querySelector<HTMLElement>(
+        ':scope > .jp-course-runbar'
+      );
+      if (!bar) {
+        return;
+      }
+      const run = runs.get(cell);
+      const state = run?.state ?? 'idle';
+      const running = state === 'running';
+      const btn = bar.querySelector<HTMLButtonElement>('.jp-course-run')!;
+      const status = bar.querySelector<HTMLElement>('.jp-course-run-status')!;
+      bar.dataset.state = state;
+      btn.innerHTML =
+        (running ? ICON_STOP : ICON_PLAY) +
+        `<span>${running ? 'Stop' : 'Run'}</span>`;
+      btn.title = running
+        ? 'Stop this cell'
+        : 'Run this cell (Shift + Enter runs it and moves on)';
+      status.textContent =
+        running && run?.stopping ? 'Stopping…' : runStatusText(state, run?.ms);
+    }
+
+    /** Run one cell the way JupyterLab's own Run command does, without moving on. */
+    async function runCell(panel: NotebookPanel, cell: Cell): Promise<void> {
+      const current = runs.get(cell);
+      if (current?.state === 'running') {
+        // Some code (a long sleep, a download) only stops when its current step
+        // ends, so say the press was heard.
+        current.stopping = true;
+        renderRunBar(cell);
+        await panel.sessionContext.session?.kernel?.interrupt();
+        return;
+      }
+      const index = panel.content.widgets.indexOf(cell);
+      if (index < 0) {
+        return;
+      }
+      app.shell.activateById(panel.id);
+      panel.content.activeCellIndex = index;
+      panel.content.deselectAll();
+      await app.commands.execute('notebook:run-cell');
+    }
+
+    function updateRunBar(panel: NotebookPanel, cell: Cell): void {
+      let bar = cell.node.querySelector<HTMLElement>(
+        ':scope > .jp-course-runbar'
+      );
+      const wanted = showRunButton && cell.model.type === 'code';
+      cell.node.classList.toggle('jp-course-has-run', wanted);
+      if (!wanted) {
+        bar?.remove();
+        return;
+      }
+      if (bar) {
+        return;
+      }
+      bar = document.createElement('div');
+      bar.className = 'jp-course-runbar';
+      const btn = document.createElement('button');
+      btn.className = 'jp-course-run';
+      btn.type = 'button';
+      btn.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        runCell(panel, cell).catch(err =>
+          console.error('Course Kit: could not run the cell', err)
+        );
+      });
+      btn.addEventListener('dblclick', ev => ev.stopPropagation());
+      const status = document.createElement('span');
+      status.className = 'jp-course-run-status';
+      status.setAttribute('role', 'status');
+      bar.append(btn, status);
+      cell.node.appendChild(bar);
+      renderRunBar(cell);
+    }
+
+    /** Follow one cell's own run state, for accurate timing and for restarts. */
+    function watchRun(cell: Cell): void {
+      cell.model.stateChanged.connect((_, change) => {
+        if (change.name !== 'executionState') {
+          return;
+        }
+        const run = runs.get(cell);
+        // JupyterLab types this signal's values as booleans; this one is a word.
+        if ((change.newValue as unknown) === 'running') {
+          // The cell may have waited behind others; time it from its real start.
+          setRun(cell, 'running');
+        } else if (run?.state === 'running') {
+          // JupyterLab reports the result just after this. If it never does (the
+          // kernel was restarted mid-run), the cell did not finish: say stopped.
+          window.setTimeout(() => {
+            if (!cell.isDisposed && runs.get(cell) === run && run.state === 'running') {
+              setRun(cell, 'stopped');
+            }
+          }, 500);
+        }
+      });
+    }
+
+    // These fire for every way of running a cell: this button, the toolbar,
+    // Shift + Enter and Run All. The status therefore always matches.
+    NotebookActions.executionScheduled.connect((_, { cell }) => {
+      if (cell.model.type === 'code') {
+        setRun(cell, 'running');
+      }
+    });
+    NotebookActions.executed.connect((_, { cell, success, error }) => {
+      if (cell.model.type === 'code' && !cell.isDisposed) {
+        setRun(cell, runOutcome(success, error?.errorName));
+      }
+    });
+
+    /** Cells still waiting when the kernel restarts or dies will never run. */
+    function watchKernel(panel: NotebookPanel): void {
+      panel.sessionContext.statusChanged.connect((_, status) => {
+        if (
+          status === 'restarting' ||
+          status === 'autorestarting' ||
+          status === 'terminating' ||
+          status === 'dead'
+        ) {
+          for (const cell of panel.content.widgets) {
+            if (runs.get(cell)?.state === 'running') {
+              setRun(cell, 'stopped');
+            }
+          }
+        }
+      });
     }
 
     /** The "Play lesson" button in the notebook toolbar. */
@@ -420,6 +594,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     tracker.widgetAdded.connect((_, panel) => {
       addLessonButton(panel);
+      watchKernel(panel);
       const refresh = () => setTimeout(() => decorate(panel), 0);
       panel.context.ready.then(() => {
         decorate(panel);

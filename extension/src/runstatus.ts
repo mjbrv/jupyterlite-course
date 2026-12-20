@@ -1,0 +1,45 @@
+/** What the Run button on a code cell is showing. */
+export type RunState = 'idle' | 'running' | 'done' | 'error' | 'stopped';
+
+/** A run time a learner can read at a glance: "0.3 s", "42 s", "2 min 5 s". */
+export function formatDuration(ms: number): string {
+  const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  // Under ten seconds the tenths matter; 9950 ms would already round to "10.0".
+  if (safe < 9950) {
+    return `${(safe / 1000).toFixed(1)} s`;
+  }
+  const total = Math.round(safe / 1000);
+  if (total < 60) {
+    return `${total} s`;
+  }
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return seconds ? `${minutes} min ${seconds} s` : `${minutes} min`;
+}
+
+/**
+ * How a finished run ended. Stopping a cell reaches JupyterLab as an error
+ * called KeyboardInterrupt; a learner pressed Stop, so it is not shown as one.
+ */
+export function runOutcome(success: boolean, errorName?: string | null): RunState {
+  if (success) {
+    return 'done';
+  }
+  return errorName === 'KeyboardInterrupt' ? 'stopped' : 'error';
+}
+
+/** The words shown next to the Run button. Empty until the cell has been run. */
+export function runStatusText(state: RunState, ms = 0): string {
+  switch (state) {
+    case 'running':
+      return 'Running…';
+    case 'done':
+      return `Ran in ${formatDuration(ms)}`;
+    case 'error':
+      return 'Error';
+    case 'stopped':
+      return 'Stopped';
+    default:
+      return '';
+  }
+}

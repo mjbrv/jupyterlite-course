@@ -1,6 +1,6 @@
 {
   "title": "Course Kit",
-  "description": "Settings for the course kit (per-cell audio narration).",
+  "description": "Settings for the course kit (per-cell audio narration and the Run button on code cells).",
   "jupyter.lab.menus": {
     "context": [
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
@@ -22,6 +22,12 @@
       "title": "Narration language",
       "description": "BCP-47 language tag for text-to-speech voices, e.g. en-US, fr-FR, es-ES.",
       "default": "en-US"
+    },
+    "cellRunButton": {
+      "type": "boolean",
+      "title": "Run button on code cells",
+      "description": "Show a Run button and a short status (for example \"Ran in 0.3 s\") above every code cell.",
+      "default": true
     }
   },
   "additionalProperties": false,

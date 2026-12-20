@@ -97,3 +97,25 @@ test('runs a cell, saves, and keeps the output after reopening', async ({
   await open(page, 'smoke.ipynb');
   await expect(output).toHaveText(/answer 42/);
 });
+
+test('runs a code cell from its Run button and reports the result', async ({
+  page
+}) => {
+  await open(page, 'smoke.ipynb');
+  // Only code cells get the button.
+  await expect(cells(page).first().locator('.jp-course-run')).toHaveCount(0);
+
+  const cell = cells(page).nth(1);
+  const bar = cell.locator('.jp-course-runbar');
+  await expect(bar.locator('.jp-course-run')).toHaveText('Run');
+  await expect(bar.locator('.jp-course-run-status')).toHaveText('');
+
+  await bar.locator('.jp-course-run').click();
+  await expect(cell.locator('.jp-OutputArea-output')).toHaveText(/answer 42/, {
+    timeout: 60_000
+  });
+  await expect(bar).toHaveAttribute('data-state', 'done');
+  await expect(bar.locator('.jp-course-run-status')).toHaveText(
+    /^Ran in [\d.]+ s$/
+  );
+});
