@@ -12,6 +12,7 @@ course-site/
 ├── distribution/                    ← "Course Lab": desktop JupyterLab + Course Kit + branding
 ├── ui-tests/                        ← browser tests for Course Lab
 ├── jupyter_lite_config.json
+├── overrides.json                   ← default settings of the web version
 ├── requirements.txt
 └── .github/workflows/               ← checks for every pull request, then publishing to GitHub Pages
 ```
@@ -48,7 +49,7 @@ Every pull request runs these, and the site is published only if they pass
 (`.github/workflows/checks.yml`). To run them yourself, after the build steps above:
 
 ```bash
-pip install ./distribution pytest
+pip install ./distribution "pytest-jupyter[server]"
 cd extension && jlpm test && cd ..       # text and title logic
 python -m pytest distribution/tests      # launcher, file listing, shipped settings
 cd ui-tests && npm ci && npx playwright install chromium && npm test

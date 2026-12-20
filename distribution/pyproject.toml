@@ -4,14 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "course-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "JupyterLab with the Course Kit, custom branding and default settings."
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
 requires-python = ">=3.10"
 dependencies = [
     "jupyterlab>=4.7,<5",
-    "jupyterlab_course_kit>=0.1.0",
+    # 0.2.0 added the themes that overrides.json makes the default.
+    "jupyterlab_course_kit>=0.2.0",
 ]
 
 [project.scripts]
@@ -25,5 +26,3 @@ packages = ["course_lab"]
 "config/settings/overrides.json" = "share/jupyter/lab/settings/overrides.json"
 # Branding (name and logo), read by the Course Kit.
 "config/labconfig/page_config.json" = "etc/jupyter/labconfig/page_config.json"
-# Lets the server list `.env` and `.venv` in the file browser.
-"config/jupyter_server_config.py" = "etc/jupyter/jupyter_server_config.py"

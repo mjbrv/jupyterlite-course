@@ -19,9 +19,30 @@ rmSync(temp, { recursive: true, force: true });
 mkdirSync(join(work, '.git'), { recursive: true });
 writeFileSync(join(work, '.env'), 'EXAMPLE=1\n');
 cpSync(join(here, 'notebooks'), work, { recursive: true });
+writeFileSync(join(work, 'narration.wav'), silentWav(60));
 cpSync(join(repo, 'content', 'audio'), join(work, 'audio'), { recursive: true });
 const lesson = 'lesson-01-html-and-css.ipynb';
 cpSync(join(repo, 'content', lesson), join(work, lesson));
+
+/** A silent recording long enough that it is still playing when a test stops it. */
+function silentWav(seconds) {
+  const rate = 8000;
+  const samples = Buffer.alloc(rate * seconds, 128); // 8-bit mono; 128 is silence
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // one channel
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28); // bytes per second
+  header.writeUInt16LE(1, 32); // bytes per sample
+  header.writeUInt16LE(8, 34); // bits per sample
+  header.write('data', 36);
+  header.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([header, samples]);
+}
 
 const server = spawn(
   process.env.COURSE_LAB_PYTHON ?? 'python',

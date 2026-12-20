@@ -30,6 +30,7 @@ import {
 import { Widget } from '@lumino/widgets';
 
 import { splitIntoChunks, toSpeakableText } from './narration';
+import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
 import { brandTitle } from './title';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
@@ -584,13 +585,6 @@ const ICON_MOON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>';
 
 /**
- * The Course Kit themes. These names are what JupyterLab stores in its settings
- * (see distribution/config/settings/overrides.json); the menu shows the brand name.
- */
-const LIGHT_THEME = 'Course Kit Light';
-const DARK_THEME = 'Course Kit Dark';
-
-/**
  * Themes: "Course Kit Light" and "Course Kit Dark".
  *
  * Each one loads the matching stock JupyterLab theme and then marks the page with
@@ -701,7 +695,7 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
     };
 
     btn.addEventListener('click', async () => {
-      const target = isDark() ? LIGHT_THEME : DARK_THEME;
+      const target = oppositeTheme(themes.theme, isDark());
       // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
       // follows the OS, so a manual switch must turn that mode off first.
       const ADAPTIVE = 'apputils:adaptive-theme';

@@ -1,6 +1,6 @@
 {
   "name": "jupyterlab-course-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Course kit for JupyterLab / JupyterLite: a play button on each cell for narration audio, plus a course theme.",
   "keywords": [
     "jupyter",

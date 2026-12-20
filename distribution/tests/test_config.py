@@ -28,8 +28,25 @@ def test_page_config_is_up_to_date_with_the_brand_files(tmp_path):
 
 def test_default_themes_exist_in_the_extension():
     """Fails when a theme is renamed in one place only."""
-    source = (ROOT.parent / "extension/src/index.ts").read_text(encoding="utf-8")
+    source = (ROOT.parent / "extension/src/themenames.ts").read_text(encoding="utf-8")
     themes = read_json("config/settings/overrides.json")["@jupyterlab/apputils-extension:themes"]
 
     for key in ("theme", "preferred-light-theme", "preferred-dark-theme"):
         assert f"'{themes[key]}'" in source
+
+
+def test_the_web_version_starts_with_the_same_themes():
+    key = "@jupyterlab/apputils-extension:themes"
+    web = json.loads((ROOT.parent / "overrides.json").read_text(encoding="utf-8"))
+
+    assert web[key] == read_json("config/settings/overrides.json")[key]
+
+
+def test_requires_the_extension_version_in_this_repository():
+    """The default themes exist only from this extension version on."""
+    version = json.loads(
+        (ROOT.parent / "extension/package.json").read_text(encoding="utf-8")
+    )["version"]
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+    assert f'"jupyterlab_course_kit>={version}"' in pyproject

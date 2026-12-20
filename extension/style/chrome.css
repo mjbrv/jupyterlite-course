@@ -140,6 +140,12 @@
   border-radius: 6px;
 }
 
+/* JupyterLab turns a selected row's icon white only if it is a filled shape. The
+   Course Kit folder is an outline, so it needs the same for its stroke. */
+:root[data-ck-theme] .jp-DirListing-item.jp-mod-selected .jp-icon-selectable[stroke] {
+  stroke: #fff;
+}
+
 /* The "new" button is a solid accent block in both themes, so its plus stays white. */
 :root[data-ck-theme]
   .jp-FileBrowser-toolbar

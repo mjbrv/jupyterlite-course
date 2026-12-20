@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
 
       - name: Install build and test tools
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt "pytest-jupyter[server]"
 
       - name: Unit tests and extension build
         working-directory: extension

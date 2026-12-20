@@ -4,4 +4,4 @@ The file browser lists `.env` and `.venv` so those course files are visible
 in the sidebar.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
