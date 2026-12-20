@@ -25,3 +25,5 @@ packages = ["course_lab"]
 "config/settings/overrides.json" = "share/jupyter/lab/settings/overrides.json"
 # Branding (name and logo), read by the Course Kit.
 "config/labconfig/page_config.json" = "etc/jupyter/labconfig/page_config.json"
+# Lets the server list `.env` and `.venv` in the file browser.
+"config/jupyter_server_config.py" = "etc/jupyter/jupyter_server_config.py"
