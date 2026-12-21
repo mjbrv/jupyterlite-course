@@ -20,7 +20,9 @@ A JupyterLab / JupyterLite extension for course notebooks:
 - **Run button beside every code cell**, left of the editor, with a plain status under it (`Running…`,
   `Ran in 0.3 s`, `Error`, `Stopped`); while a cell runs, the same button stops it. A markdown cell being
   edited gets a **Render** button there instead, which goes away once the cell is rendered. The cell's
-  narration button sits under these
+  narration button sits under these. The buttons show on the cell under the pointer and on the selected
+  cell (and while the cell runs or is narrated), and stay at the top of the part of a tall cell that is in
+  view; the cell's number (`[1]:`) always shows, at the bottom of that part
 - **Course theme** CSS classes (`course-hero`, `course-card`, `course-tip`, `course-note`,
   `course-warning`, `course-grid`, `course-objectives`, `course-badge`) usable in Markdown and `%%html` cells
 

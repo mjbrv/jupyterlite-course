@@ -42,7 +42,7 @@ export interface ISideContent {
 }
 
 /**
- * The column's height, so the cell's prompt ("[1]:") can sit underneath it.
+ * The column's height, so the cell can keep its prompt ("[1]:") clear of it.
  * Zero when the column is empty. The status line only shows under an action.
  */
 export function sideHeight(content: ISideContent): number {

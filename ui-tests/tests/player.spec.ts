@@ -28,6 +28,7 @@ test('shows the player bar and moves between steps', async ({ page }) => {
   await expect(bar).toBeHidden();
 
   // A cell's own button plays that cell and brings up the bar.
+  await cells(page).nth(1).hover();
   await cells(page).nth(1).locator('.jp-course-play').click();
   await expect(bar).toBeVisible();
   await expect(step).toHaveText('2 of 3');
