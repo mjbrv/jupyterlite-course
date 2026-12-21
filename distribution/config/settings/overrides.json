@@ -11,6 +11,22 @@
   "@jupyterlab/filebrowser-extension:browser": {
     "showHiddenFiles": true
   },
+  "@jupyterlab/notebook-extension:panel": {
+    "toolbar": [
+      {
+        "name": "cut",
+        "disabled": true
+      },
+      {
+        "name": "copy",
+        "disabled": true
+      },
+      {
+        "name": "paste",
+        "disabled": true
+      }
+    ]
+  },
   "@jupyterlab/notebook-extension:tracker": {
     "codeCellConfig": {
       "lineNumbers": true

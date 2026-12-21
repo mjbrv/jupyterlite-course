@@ -22,7 +22,12 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
-import { InputDialog, IThemeManager, Notification } from '@jupyterlab/apputils';
+import {
+  InputDialog,
+  IThemeManager,
+  IToolbarWidgetRegistry,
+  Notification
+} from '@jupyterlab/apputils';
 import { Cell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import {
@@ -71,6 +76,8 @@ import {
 import { brandTitle } from './title';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
+/** The "Play lesson" button's name in the notebook toolbar; see schema/plugin.json. */
+const LESSON_BUTTON = 'course-play-lesson';
 const META_KEY = 'course';
 
 interface ICourseMeta {
@@ -391,11 +398,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
   description: 'Per-cell narration (audio files or read-aloud) for course notebooks.',
   autoStart: true,
   requires: [INotebookTracker],
-  optional: [ISettingRegistry],
+  optional: [ISettingRegistry, IToolbarWidgetRegistry],
   activate: (
     app: JupyterFrontEnd,
     tracker: INotebookTracker,
-    settings: ISettingRegistry | null
+    settings: ISettingRegistry | null,
+    toolbarRegistry: IToolbarWidgetRegistry | null
   ) => {
     const blobCache = new Map<string, string>();
     const decorated = new WeakSet<Cell>();
@@ -1306,8 +1314,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
      * The "Play lesson" button in the notebook toolbar. It is hidden until the
      * notebook turns out to have narration, so a notebook without any (a
      * student's own, say) never shows it.
+     *
+     * JupyterLab builds the toolbar from the settings and asks for the button
+     * again each time those settings change, so a panel keeps one button.
      */
-    function addLessonButton(panel: NotebookPanel): void {
+    function lessonButton(panel: NotebookPanel): Widget {
+      const existing = lessonButtons.get(panel);
+      if (existing) {
+        return existing.widget;
+      }
       const node = document.createElement('button');
       node.className = 'jp-course-lesson-btn';
       node.type = 'button';
@@ -1340,11 +1355,26 @@ const plugin: JupyterFrontEndPlugin<void> = {
         }
       });
 
-      panel.toolbar.insertItem(10, 'course-play-lesson', widget);
+      return widget;
     }
 
+    // The button's place, right after the cell type list, is its rank in
+    // schema/plugin.json, so it keeps that place when the toolbar is rebuilt
+    // after buttons are turned on or off in the settings.
+    toolbarRegistry?.addFactory<NotebookPanel>(
+      'Notebook',
+      LESSON_BUTTON,
+      lessonButton
+    );
+
     tracker.widgetAdded.connect((_, panel) => {
-      addLessonButton(panel);
+      if (!toolbarRegistry) {
+        panel.toolbar.insertAfter(
+          'cellType',
+          LESSON_BUTTON,
+          lessonButton(panel)
+        );
+      }
       watchKernel(panel);
       watchProgress(panel);
       keepCleanOnFirstKernel(panel);

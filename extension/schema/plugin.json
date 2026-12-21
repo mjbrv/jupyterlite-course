@@ -1,6 +1,9 @@
 {
   "title": "Course Kit",
   "description": "Settings for the course kit (per-cell audio narration, the narration player bar, the lesson progress strip and the Run button on code cells).",
+  "jupyter.lab.toolbars": {
+    "Notebook": [{ "name": "course-play-lesson", "rank": 41 }]
+  },
   "jupyter.lab.menus": {
     "context": [
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
