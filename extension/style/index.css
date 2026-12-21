@@ -8,19 +8,19 @@
 
 /* ---------- The column beside each cell ----------
    In the space left of the editor: the Run (or Render) button and its status,
-   then the narration button. The cell's prompt ("[1]:") moves down under it;
-   index.ts sets --course-side-height from the sizes in cellside.ts. */
+   then the narration button. The column shows while the pointer is on the cell
+   or the cell is selected, and stays at the top of the part of the input that
+   is in view. The cell's prompt ("[1]:") always shows, at the bottom of that
+   part. index.ts sets --course-side-height from the sizes in cellside.ts. */
 .jp-Notebook.jp-course-side-rail {
   /* Room for a labelled button; the same for every cell, so editors line up. */
   --jp-cell-prompt-width: 92px;
-}
 
-.jp-Cell.jp-course-has-side {
-  position: relative;
-}
-
-.jp-Cell.jp-course-has-side .jp-InputPrompt {
-  padding-top: var(--course-side-height, 0);
+  /* One line of prompt text with its padding and border. */
+  --course-prompt-height: calc(
+    var(--jp-code-font-size) * var(--jp-code-line-height) + 2 *
+      (var(--jp-code-padding) + var(--jp-border-width))
+  );
 }
 
 /* JupyterLab's caret for collapsing a heading sits at the top of the prompt,
@@ -29,25 +29,104 @@
   top: var(--course-side-height, 0);
 }
 
-/* A rendered markdown cell has no prompt; keep the column inside the cell. */
-.jp-Cell.jp-course-has-side .jp-InputArea {
-  min-height: var(--course-side-height, 0);
+/* A cell that is not drawn yet has no input row; nothing to show there. */
+.jp-Cell > .jp-course-side {
+  display: none;
 }
 
+/* The column is the last child of the input's row and is drawn first in it,
+   over the prompt's space: its margins add up to no width, so the rest of the
+   row stays where it was. Its height keeps the row tall enough to hold it. */
 .jp-course-side {
-  position: absolute;
-  top: var(--jp-cell-padding);
-  left: calc(var(--jp-cell-padding) + var(--jp-cell-collapser-width));
+  position: sticky;
+  top: 4px;
   z-index: 3;
+  order: -1;
+  flex: 0 0 auto;
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
   box-sizing: border-box;
   width: var(--jp-cell-prompt-width);
+  margin-left: var(--jp-cell-collapser-width);
+  margin-right: calc(
+    -1 * (var(--jp-cell-collapser-width) + var(--jp-cell-prompt-width))
+  );
   padding-right: 6px;
   font-family: var(--jp-ui-font-family);
   font-size: var(--jp-ui-font-size1);
+
+  /* Hidden, yet still there for screen readers and the Tab key. Clicks on its
+     empty parts always reach the prompt underneath. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+/* Shown on the cell under the pointer, on a selected cell, and while the cell
+   runs or is narrated, when the button is what stops it. */
+.jp-Cell:hover .jp-course-side,
+.jp-Cell.jp-mod-active .jp-course-side,
+.jp-Cell.jp-mod-selected .jp-course-side,
+.jp-Cell.jp-course-running .jp-course-side,
+.jp-Cell.jp-course-playing .jp-course-side,
+.jp-course-side:focus-within {
+  opacity: 1;
+}
+
+.jp-Cell:hover .jp-course-side > *,
+.jp-Cell.jp-mod-active .jp-course-side > *,
+.jp-Cell.jp-mod-selected .jp-course-side > *,
+.jp-Cell.jp-course-running .jp-course-side > *,
+.jp-Cell.jp-course-playing .jp-course-side > *,
+.jp-course-side:focus-within > * {
+  pointer-events: auto;
+}
+
+/* ---------- The prompt of a code cell ----------
+   It sits at the bottom of the input and follows the bottom of the notebook's
+   view up while the rest of the cell is still below it. The margins keep the
+   column and the prompt off each other when only a sliver of the cell shows,
+   and make a short cell tall enough for both. */
+.jp-course-side-rail .jp-CodeCell .jp-InputArea {
+  /* JupyterLab's "hidden" would make the area its own scroller, and the prompt
+     would follow that instead of the notebook. */
+  overflow: clip;
+}
+
+.jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+  position: sticky;
+  bottom: 0;
+  align-self: flex-end;
+}
+
+.jp-CodeCell.jp-course-has-side .jp-InputPrompt {
+  margin-top: var(--course-side-height, 0);
+}
+
+/* Only beside an input that is showing: one collapsed to "..." has no prompt. */
+.jp-CodeCell .jp-InputArea ~ .jp-course-side {
+  margin-bottom: var(--course-prompt-height);
+}
+
+/* A narrow window stacks the prompt above the editor; there the prompt goes
+   back under the column and neither follows the view. */
+@media only screen and (width <= 760px) {
+  .jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+    position: static;
+    align-self: auto;
+    margin-top: 0;
+  }
+
+  .jp-Cell.jp-course-has-side .jp-InputPrompt {
+    padding-top: var(--course-side-height, 0);
+  }
+
+  .jp-CodeCell .jp-InputArea ~ .jp-course-side {
+    margin-bottom: 0;
+  }
 }
 
 /* ---------- Per-cell play button ---------- */
@@ -535,12 +614,9 @@
     display: none;
   }
 
-  .jp-Cell.jp-course-has-side .jp-InputPrompt {
-    padding-top: 0;
-  }
-
-  .jp-Cell.jp-course-has-side .jp-InputArea {
-    min-height: 0;
+  .jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+    position: static;
+    margin-top: 0;
   }
 }
 

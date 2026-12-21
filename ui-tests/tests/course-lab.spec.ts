@@ -156,6 +156,8 @@ test('runs a code cell from its Run button and reports the result', async ({
   await expect(bar.locator('.jp-course-run')).toHaveText('Run');
   await expect(bar.locator('.jp-course-run-status')).toHaveText('');
 
+  // The button shows once the pointer is on its cell.
+  await cell.hover();
   await bar.locator('.jp-course-run').click();
   await expect(cell.locator('.jp-OutputArea-output')).toHaveText(/answer 42/, {
     timeout: 60_000
@@ -176,6 +178,99 @@ test('puts the Run button beside the cell, left of the editor', async ({
   expect(run!.x + run!.width).toBeLessThanOrEqual(editor!.x);
   // Level with the editor, not above it.
   expect(run!.y).toBeGreaterThanOrEqual(editor!.y - 4);
+});
+
+test('shows the buttons of a cell only under the pointer or when it is selected', async ({
+  page
+}) => {
+  await open(page, 'smoke.ipynb');
+  const narrated = cells(page).first();
+  const code = cells(page).nth(1);
+  const play = narrated.locator('.jp-course-side');
+  const run = code.locator('.jp-course-side');
+
+  // The first cell is the selected one when a notebook opens.
+  await expect(narrated).toHaveClass(/jp-mod-active/);
+  await expect(play).toHaveCSS('opacity', '1');
+  await expect(run).toHaveCSS('opacity', '0');
+  // The cell's number (empty until the cell has run) is there all along.
+  await expect(code.locator('.jp-InputPrompt')).toHaveText(/^\[[ \d]\]:$/);
+  await expect(code.locator('.jp-InputPrompt')).toBeVisible();
+
+  await code.hover();
+  await expect(run).toHaveCSS('opacity', '1');
+
+  // Selecting the code cell keeps its button after the pointer leaves, and
+  // the cell that is no longer selected loses its own.
+  await code.locator('.jp-InputPrompt').click();
+  await page.mouse.move(0, 0);
+  await expect(code).toHaveClass(/jp-mod-active/);
+  await expect(run).toHaveCSS('opacity', '1');
+  await expect(play).toHaveCSS('opacity', '0');
+});
+
+test('keeps the Run button at the top and the cell number at the bottom of a tall cell', async ({
+  page
+}) => {
+  await open(page, 'tall.ipynb');
+  const cell = cells(page).nth(1);
+  const scroller = page.locator('.jp-Notebook .jp-WindowedPanel-outer');
+  const run = cell.locator('.jp-course-run');
+  const prompt = cell.locator('.jp-InputPrompt');
+  const input = cell.locator('.jp-InputArea');
+  await expect(run).toHaveText('Run');
+
+  // At the top of the notebook: the button is level with the cell's first
+  // line, and the number is at the bottom of the window, not of the cell.
+  const view = (await scroller.boundingBox())!;
+  let top = (await input.boundingBox())!;
+  expect(top.y + top.height).toBeGreaterThan(view.y + view.height);
+  let runBox = (await run.boundingBox())!;
+  let promptBox = (await prompt.boundingBox())!;
+  expect(Math.abs(runBox.y - top.y)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(promptBox.y + promptBox.height - (view.y + view.height))
+  ).toBeLessThanOrEqual(2);
+
+  // Scrolled into the middle of the cell: the button follows the top of the
+  // window and the number stays at its bottom.
+  await scroller.evaluate(node => {
+    node.scrollTop += 400;
+  });
+  await expect
+    .poll(async () => (await input.boundingBox())!.y)
+    .toBeLessThan(view.y - 100);
+  runBox = (await run.boundingBox())!;
+  promptBox = (await prompt.boundingBox())!;
+  expect(runBox.y).toBeGreaterThanOrEqual(view.y);
+  expect(runBox.y).toBeLessThanOrEqual(view.y + 8);
+  expect(
+    Math.abs(promptBox.y + promptBox.height - (view.y + view.height))
+  ).toBeLessThanOrEqual(2);
+
+  // Scrolled to the end of the cell: the number rests at the cell's last line.
+  await input.evaluate(node => node.scrollIntoView({ block: 'end' }));
+  top = (await input.boundingBox())!;
+  promptBox = (await prompt.boundingBox())!;
+  expect(
+    Math.abs(promptBox.y + promptBox.height - (top.y + top.height))
+  ).toBeLessThanOrEqual(2);
+});
+
+test('keeps the Run button on a cell whose code is hidden', async ({ page }) => {
+  await open(page, 'smoke.ipynb');
+  const cell = cells(page).nth(1);
+  // The bar at the cell's left edge folds its code away.
+  await cell.locator('.jp-InputCollapser').click();
+  await expect(cell.locator('.jp-InputPlaceholder')).toBeVisible();
+  await expect(cell.locator('.jp-InputArea')).toHaveCount(0);
+  const run = cell.locator('.jp-course-run');
+  await expect(run).toHaveText('Run');
+  await cell.hover();
+  await run.click();
+  await expect(cell.locator('.jp-OutputArea-output')).toHaveText(/answer 42/, {
+    timeout: 60_000
+  });
 });
 
 test('renders markdown from its Render button, which then goes away', async ({

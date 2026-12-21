@@ -80,9 +80,13 @@ interface ISource {
 
 const ICON_PLAY =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
-const SIDE_SELECTOR = ':scope > .jp-course-side';
-const RUNBAR_SELECTOR = ':scope > .jp-course-side > .jp-course-runbar';
-const PLAY_SELECTOR = ':scope > .jp-course-side > .jp-course-play';
+// The column sits in the row that holds the cell's input, so it can stay in
+// view while that row scrolls; a cell not yet drawn has no such row, and the
+// column waits in the cell itself until it does.
+const INPUT_ROW_SELECTOR = ':scope > .jp-Cell-inputWrapper';
+const SIDE_SELECTOR = `:scope > .jp-course-side, ${INPUT_ROW_SELECTOR} > .jp-course-side`;
+const RUNBAR_SELECTOR = ':scope > .jp-course-runbar';
+const PLAY_SELECTOR = ':scope > .jp-course-play';
 const ICON_STOP =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect fill="currentColor" x="6" y="6" width="12" height="12" rx="2"/></svg>';
 
@@ -431,7 +435,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       (cell, state) => {
         const playing = state === 'playing';
         cell.node.classList.toggle('jp-course-playing', playing);
-        const btn = cell.node.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
+        const btn = findSide(cell)?.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
         if (btn) {
           btn.innerHTML = playing ? ICON_STOP : ICON_PLAY;
           btn.title = playing ? 'Stop narration' : 'Play narration';
@@ -546,7 +550,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     function updateButton(panel: NotebookPanel, cell: Cell): void {
       const meta = getMeta(cell);
-      let btn = cell.node.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
+      let btn = findSide(cell)?.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
       cell.node.classList.toggle('jp-course-has-audio', !!meta);
       if (!meta) {
         btn?.remove();
@@ -581,28 +585,50 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     // ----- The column beside each cell -----
     // It sits in the space left of the editor: the Run (or Render) button and
-    // its status first, then the narration button. The cell's own prompt
-    // ("[1]:") moves down below it.
+    // its status first, then the narration button. It shows while the pointer
+    // is on the cell or the cell is selected, and stays at the top of the part
+    // of the input that is in view; the cell's own prompt ("[1]:") stays at
+    // the bottom of that part. The styles in index.css do both.
+
+    function findSide(cell: Cell): HTMLElement | null {
+      return cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
+    }
+
+    /**
+     * Keep the column in the row that holds the cell's input. It goes last
+     * there, so JupyterLab's own children keep their places; the styles draw
+     * it first.
+     */
+    function homeSide(cell: Cell, side: HTMLElement): void {
+      const home =
+        cell.node.querySelector<HTMLElement>(INPUT_ROW_SELECTOR) ?? cell.node;
+      if (side.parentElement !== home) {
+        home.appendChild(side);
+      }
+    }
 
     function sideOf(cell: Cell): HTMLElement {
-      let side = cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
+      let side = findSide(cell);
       if (!side) {
         side = document.createElement('div');
         side.className = 'jp-course-side';
-        cell.node.appendChild(side);
       }
+      homeSide(cell, side);
       return side;
     }
 
     /** Make room for the column, or put it away once it is empty. */
     function layoutSide(cell: Cell): void {
-      const side = cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
-      const bar = side?.querySelector<HTMLElement>(':scope > .jp-course-runbar');
+      const side = findSide(cell);
+      if (side) {
+        homeSide(cell, side);
+      }
+      const bar = side?.querySelector<HTMLElement>(RUNBAR_SELECTOR);
       const status = bar?.querySelector<HTMLElement>('.jp-course-run-status');
       const height = sideHeight({
         action: !!bar,
         status: !!status?.textContent,
-        play: !!side?.querySelector(':scope > .jp-course-play')
+        play: !!side?.querySelector(PLAY_SELECTOR)
       });
       cell.node.classList.toggle('jp-course-has-side', height > 0);
       if (height > 0) {
@@ -636,6 +662,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
             }
           });
           watchRun(cell);
+          // A cell far down the notebook is drawn later; its column moves into
+          // the input's row once that row exists.
+          void cell.ready.then(() => {
+            if (!cell.isDisposed) {
+              layoutSide(cell);
+            }
+          });
         }
         updateButton(panel, cell);
         updateRunBar(panel, cell);
@@ -663,7 +696,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     function renderRunBar(cell: Cell): void {
-      const bar = cell.node.querySelector<HTMLElement>(RUNBAR_SELECTOR);
+      const bar = findSide(cell)?.querySelector<HTMLElement>(RUNBAR_SELECTOR);
+      // A running cell keeps its Stop button in view without the pointer on it.
+      cell.node.classList.toggle(
+        'jp-course-running',
+        bar?.dataset.kind === 'run' && runs.get(cell)?.state === 'running'
+      );
       if (!bar) {
         return;
       }
@@ -713,7 +751,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     function updateRunBar(panel: NotebookPanel, cell: Cell): void {
-      let bar = cell.node.querySelector<HTMLElement>(RUNBAR_SELECTOR);
+      let bar = findSide(cell)?.querySelector<HTMLElement>(RUNBAR_SELECTOR) ?? null;
       const kind = sideAction(
         cell.model.type,
         cell instanceof MarkdownCell ? cell.rendered : true,
@@ -724,6 +762,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
         bar = null;
       }
       if (!kind || bar) {
+        if (!kind) {
+          cell.node.classList.remove('jp-course-running');
+        }
         layoutSide(cell);
         return;
       }
