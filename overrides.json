@@ -3,5 +3,21 @@
     "theme": "Course Kit Light",
     "preferred-light-theme": "Course Kit Light",
     "preferred-dark-theme": "Course Kit Dark"
+  },
+  "@jupyterlab/notebook-extension:panel": {
+    "toolbar": [
+      {
+        "name": "cut",
+        "disabled": true
+      },
+      {
+        "name": "copy",
+        "disabled": true
+      },
+      {
+        "name": "paste",
+        "disabled": true
+      }
+    ]
   }
 }

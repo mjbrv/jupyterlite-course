@@ -57,4 +57,11 @@ pip install ./distribution
 ## Change default settings
 
 Add entries to `config/settings/overrides.json`. Keys are plugin ids, values are the settings you
-would see in Settings → Settings Editor → JSON. Reinstall with `pip install ./distribution`.
+would see in Settings → Settings Editor → JSON. Reinstall with `pip install ./distribution`, then
+restart Course Lab: a running server keeps the defaults it started with.
+
+The notebook toolbar is slimmer than JupyterLab's: **Cut**, **Copy** and **Paste** are left off it
+(the `@jupyterlab/notebook-extension:panel` entry). They are still in the Edit menu, on a cell's
+right-click menu and on the `X`, `C` and `V` keys. To put a button back for everyone, delete its
+line there; for yourself only, use Settings → Settings Editor → Notebook Panel. The web version
+gets the same from `overrides.json` in the folder above.

@@ -168,6 +168,14 @@
   border-bottom-color: var(--jp-border-color2);
 }
 
+/* A lower bar above the notebook. Its tallest items (the cell type list and
+   the Play lesson button) are 24px, so this still holds them and the line
+   under the bar. JupyterLab sets the bar's height on the bar itself from this
+   variable, so the variable is what has to change. */
+:root[data-ck-theme] .jp-NotebookPanel-toolbar {
+  --jp-private-toolbar-height: 28px;
+}
+
 :root[data-ck-theme] .jp-Cell .jp-InputArea-editor {
   border-radius: 8px;
   overflow: hidden;

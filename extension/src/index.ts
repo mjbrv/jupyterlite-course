@@ -63,6 +63,7 @@ import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
 import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
 import { brandTitle } from './title';
+import { lessonButtonIndex } from './toolbarplace';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
 const META_KEY = 'course';
@@ -1334,7 +1335,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
         }
       });
 
-      panel.toolbar.insertItem(10, 'course-play-lesson', widget);
+      panel.toolbar.insertItem(
+        lessonButtonIndex(Array.from(panel.toolbar.names())),
+        'course-play-lesson',
+        widget
+      );
     }
 
     tracker.widgetAdded.connect((_, panel) => {
