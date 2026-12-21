@@ -10,7 +10,11 @@
       { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
       { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },
       { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 },
-      { "command": "course-kit:show-progress", "selector": ".jp-Notebook", "rank": 24 }
+      { "command": "course-kit:show-progress", "selector": ".jp-Notebook", "rank": 24 },
+      { "command": "fileeditor:markdown-preview", "selector": ".jp-FileEditor", "disabled": true },
+      { "command": "course-kit:markdown-preview", "selector": ".jp-FileEditor", "rank": 11 },
+      { "command": "course-kit:markdown-preview", "selector": ".lm-DockPanel-tabBar .lm-TabBar-tab", "rank": 0 },
+      { "command": "course-kit:markdown-preview", "selector": ".jp-DirListing-item[data-file-type=\"markdown\"]", "rank": 2 }
     ]
   },
   "properties": {
