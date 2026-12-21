@@ -26,6 +26,15 @@
                            "summary":  "theme dropdown",
                            "description":  "The top-bar theme button now opens a dropdown of the Course Kit themes only (Light, Sepia, Sage, Dark), with a swatch per theme and a check by the current one.",
                            "file":  "docs/changelogs/2026-12-21/3. theme-dropdown-2026-12-21-0111.md"
+                       },
+                       {
+                           "counter":  4,
+                           "time":  "15:08",
+                           "branch":  "markdown-preview-tab",
+                           "commit":  "a6abd26",
+                           "summary":  "markdown preview as tab",
+                           "description":  "Show Markdown Preview is now in the right-click menu of markdown tabs and files in the file browser, and opens the preview as a new tab instead of a split.",
+                           "file":  "docs/changelogs/2026-12-21/4. markdown-preview-as-tab-2026-12-21-1508.md"
                        }
                    ]
 }
