@@ -41,16 +41,19 @@ Supported audio: mp3, wav, ogg, m4a, aac, webm, flac.
 
 ## Themes
 
-The extension adds two themes, shown in Settings → Theme under your brand name
-(for example **Course Lab Light** and **Course Lab Dark**). The sun / moon button in the top bar
-switches between them. They restyle JupyterLab's colours, fonts, corners, tabs and side bars;
-picking a stock JupyterLab theme in the same menu brings the stock look back.
+The extension adds four themes, shown in Settings → Theme under your brand name
+(for example **Course Lab Light**, **Course Lab Sepia**, **Course Lab Sage** and
+**Course Lab Dark**). Sepia (warm paper) and Sage (soft green) are reading variants of Light.
+The theme button in the top bar shows the current theme's icon and opens a dropdown of these
+four only. They restyle JupyterLab's colours, fonts, corners, tabs and side bars; picking a stock
+JupyterLab theme in Settings → Theme brings the stock look back.
 
 - `style/theme.css` holds the colours and fonts. To rebrand, change the `--jp-brand-color*`
-  values in its light and dark blocks.
+  values in its light, dark, sepia and sage blocks.
 - `style/chrome.css` holds the frame (tabs, side bars, panels). It names JupyterLab's own
   classes, so look the app over after a JupyterLab upgrade.
-- Settings store the themes as `Course Kit Light` and `Course Kit Dark`. The Course Lab
+- Settings store the themes as `Course Kit Light`, `Course Kit Sepia`, `Course Kit Sage` and
+  `Course Kit Dark`. The Course Lab
   distribution makes them the default in `config/settings/overrides.json`.
 
 The notebook and side bar icons are replaced as well, and when a logo is configured the loading

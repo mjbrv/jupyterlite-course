@@ -17,6 +17,15 @@
                            "summary":  "auto push and changelogs",
                            "description":  "Every approved commit is now pushed right away; major changes first get a dated changelog file and an entry in docs/changelogs/changelog.json.",
                            "file":  "docs/changelogs/2026-12-21/2. auto-push-and-changelogs-2026-12-21-0020.md"
+                       },
+                       {
+                           "counter":  3,
+                           "time":  "01:11",
+                           "branch":  "theme-dropdown",
+                           "commit":  "dbb618b",
+                           "summary":  "theme dropdown",
+                           "description":  "The top-bar theme button now opens a dropdown of the Course Kit themes only (Light, Sepia, Sage, Dark), with a swatch per theme and a check by the current one.",
+                           "file":  "docs/changelogs/2026-12-21/3. theme-dropdown-2026-12-21-0111.md"
                        }
                    ]
 }

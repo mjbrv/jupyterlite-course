@@ -45,7 +45,7 @@ import {
   runningIcon,
   tocIcon
 } from '@jupyterlab/ui-components';
-import { BoxLayout, PanelLayout, Widget } from '@lumino/widgets';
+import { BoxLayout, Menu, PanelLayout, Widget } from '@lumino/widgets';
 
 import {
   formatClock,
@@ -67,11 +67,10 @@ import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
 import {
-  DARK_THEME,
-  LIGHT_THEME,
-  LIGHT_VARIANTS,
-  isCourseKitLight,
-  oppositeTheme
+  COURSE_THEMES,
+  ThemeIcon,
+  findCourseTheme,
+  themeButtonIcon
 } from './themenames';
 import { brandTitle } from './title';
 
@@ -1608,6 +1607,18 @@ const ICON_SUN =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>';
 const ICON_MOON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>';
+const ICON_BOOK =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Zm0 0v13"/></svg>';
+const ICON_LEAF =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20 4c-9 0-15 4-15 11 0 1.6.4 3 1.1 4.1C8 14.5 11 11.5 15 9.5c-3.4 2.5-6 5.6-7.6 9.8C8.6 20 10 20.5 11.5 20.5 18 20.5 20 13 20 4Z"/></svg>';
+const ICON_CARET =
+  '<svg class="ck-theme-caret" viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>';
+const THEME_ICONS: Record<ThemeIcon, string> = {
+  sun: ICON_SUN,
+  moon: ICON_MOON,
+  book: ICON_BOOK,
+  leaf: ICON_LEAF
+};
 
 /**
  * Themes: "Course Kit Light", "Course Kit Dark", and two reading variants of
@@ -1656,10 +1667,9 @@ const themes: JupyterFrontEndPlugin<void> = {
         }
       });
     };
-    for (const v of LIGHT_VARIANTS) {
-      register(v.name, 'light', v.label, v.variant);
+    for (const t of COURSE_THEMES) {
+      register(t.name, t.mode, t.label, t.variant);
     }
-    register(DARK_THEME, 'dark', 'Dark');
   }
 };
 
@@ -1710,61 +1720,106 @@ const icons: JupyterFrontEndPlugin<void> = {
   }
 };
 
-/** A sun / moon button in the top bar that switches between light and dark. */
+/**
+ * A theme button in the top bar. It shows the current theme's icon and opens a
+ * dropdown of the Course Kit themes only (Light, Sepia, Sage, Dark); the stock
+ * JupyterLab themes stay in Settings → Theme.
+ */
 const themeToggle: JupyterFrontEndPlugin<void> = {
   id: 'jupyterlab-course-kit:theme-toggle',
-  description: 'One-click light / dark mode switch in the top bar.',
+  description: 'Top-bar dropdown to pick a Course Kit theme.',
   autoStart: true,
   requires: [IThemeManager],
   activate: (app: JupyterFrontEnd, themes: IThemeManager) => {
+    const brand = PageConfig.getOption('courseKitBrandName') || 'Course Kit';
+    const CMD = 'course-kit:set-theme';
+    const themeOf = (args: { theme?: unknown }) =>
+      findCourseTheme(typeof args.theme === 'string' ? args.theme : null);
+
+    app.commands.addCommand(CMD, {
+      label: args => themeOf(args)?.label ?? '',
+      caption: args => `${brand} ${themeOf(args)?.label ?? ''}`,
+      className: args => `ck-theme-item ck-theme-item-${themeOf(args)?.icon}`,
+      isToggled: args => themes.theme === args.theme,
+      isVisible: args => !!themeOf(args),
+      execute: async args => {
+        const theme = themeOf(args);
+        if (!theme) {
+          return;
+        }
+        // With "Synchronize with system" on, JupyterLab ignores the chosen theme
+        // and follows the OS, so a manual pick must turn that mode off first.
+        const ADAPTIVE = 'apputils:adaptive-theme';
+        if (
+          app.commands.hasCommand(ADAPTIVE) &&
+          app.commands.isToggled(ADAPTIVE)
+        ) {
+          await app.commands.execute(ADAPTIVE);
+        }
+        await themes.setTheme(theme.name);
+      }
+    });
+
+    const menu = new Menu({ commands: app.commands });
+    menu.addClass('ck-theme-menu');
+    for (const t of COURSE_THEMES) {
+      menu.addItem({ command: CMD, args: { theme: t.name } });
+    }
+
     const host = new Widget();
     host.id = 'ck-theme-toggle';
     host.addClass('ck-theme-toggle');
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
     host.node.appendChild(btn);
 
-    const isDark = () =>
-      !!themes.theme && !themes.isLight(themes.theme);
+    menu.aboutToClose.connect(() => {
+      btn.setAttribute('aria-expanded', 'false');
+      host.removeClass('ck-mod-open');
+    });
 
-    // The light-family theme to come back to from dark: Light, Sepia or Sage.
-    const LAST_LIGHT_KEY = 'course-kit:last-light-theme';
-    let lastLight = LIGHT_THEME;
-    try {
-      lastLight = window.localStorage.getItem(LAST_LIGHT_KEY) || LIGHT_THEME;
-    } catch {
-      // Storage can be off; Light is a fine default.
-    }
+    // Lumino closes the menu as soon as the pointer goes down outside it (its
+    // listener sits on document, in the capture phase), so by the time a click on
+    // the button arrives the menu is already shut. A capture listener on window
+    // runs before Lumino's: note there whether the menu was open, so the click
+    // that closes it does not open it again.
+    let openOnPress = false;
+    window.addEventListener(
+      'pointerdown',
+      event => {
+        if (btn.contains(event.target as Node)) {
+          openOnPress = menu.isAttached;
+        }
+      },
+      true
+    );
+
+    btn.addEventListener('click', () => {
+      const wasOpen = openOnPress || menu.isAttached;
+      openOnPress = false;
+      if (wasOpen) {
+        menu.close();
+        return;
+      }
+      const current = COURSE_THEMES.findIndex(t => t.name === themes.theme);
+      const rect = btn.getBoundingClientRect();
+      menu.open(rect.right, rect.bottom + 4, { horizontalAlignment: 'right' });
+      menu.activeIndex = Math.max(current, 0);
+      btn.setAttribute('aria-expanded', 'true');
+      host.addClass('ck-mod-open');
+    });
 
     const render = () => {
-      if (themes.theme && isCourseKitLight(themes.theme)) {
-        lastLight = themes.theme;
-        try {
-          window.localStorage.setItem(LAST_LIGHT_KEY, lastLight);
-        } catch {
-          // Not remembered across reloads, but still within this page.
-        }
-      }
-      const dark = isDark();
-      // Show what a click will switch to.
-      btn.innerHTML = dark ? ICON_SUN : ICON_MOON;
-      btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
-      btn.setAttribute('aria-label', btn.title);
+      const isLight = !themes.theme || themes.isLight(themes.theme);
+      btn.innerHTML =
+        THEME_ICONS[themeButtonIcon(themes.theme, isLight)] + ICON_CARET;
+      const label = findCourseTheme(themes.theme)?.label;
+      btn.title = label ? `Theme: ${label}` : 'Choose a theme';
+      btn.setAttribute('aria-label', 'Choose a theme');
+      app.commands.notifyCommandChanged(CMD);
     };
-
-    btn.addEventListener('click', async () => {
-      const target = oppositeTheme(themes.theme, isDark(), lastLight);
-      // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
-      // follows the OS, so a manual switch must turn that mode off first.
-      const ADAPTIVE = 'apputils:adaptive-theme';
-      if (
-        app.commands.hasCommand(ADAPTIVE) &&
-        app.commands.isToggled(ADAPTIVE)
-      ) {
-        await app.commands.execute(ADAPTIVE);
-      }
-      await themes.setTheme(target);
-    });
     themes.themeChanged.connect(render);
     render();
 

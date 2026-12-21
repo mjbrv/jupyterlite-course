@@ -862,16 +862,79 @@ body[data-jp-theme-light='false'] .course-hero {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  gap: 2px;
   height: 26px;
-  padding: 0;
+  padding: 0 6px;
   border: none;
-  border-radius: 50%;
+  border-radius: 13px;
   cursor: pointer;
   color: var(--jp-ui-font-color1);
   background: transparent;
 }
 
-.ck-theme-toggle button:hover {
+.ck-theme-toggle button:hover,
+.ck-theme-toggle.ck-mod-open button {
   background: var(--jp-layout-color2);
+}
+
+.ck-theme-toggle .ck-theme-caret {
+  opacity: 0.6;
+}
+
+.ck-theme-menu .ck-theme-item .lm-Menu-itemLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+}
+
+.ck-theme-menu .ck-theme-item .lm-Menu-itemLabel::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--jp-border-color0);
+  background: linear-gradient(
+    135deg,
+    var(--ck-swatch-paper) 0 50%,
+    var(--ck-swatch-ink) 50% 100%
+  );
+}
+
+.ck-theme-item-sun {
+  --ck-swatch-paper: #fff;
+  --ck-swatch-ink: #4f46e5;
+}
+
+.ck-theme-item-book {
+  --ck-swatch-paper: #f5ecd7;
+  --ck-swatch-ink: #a1601c;
+}
+
+.ck-theme-item-leaf {
+  --ck-swatch-paper: #e8efe4;
+  --ck-swatch-ink: #2f7a5a;
+}
+
+.ck-theme-item-moon {
+  --ck-swatch-paper: #141929;
+  --ck-swatch-ink: #818cf8;
+}
+
+/* A check beside the current theme, in the menu's empty icon column. */
+.ck-theme-menu .ck-theme-item > .lm-Menu-itemIcon {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.ck-theme-menu .ck-theme-item.lm-mod-toggled > .lm-Menu-itemIcon::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 14px;
+  height: 14px;
+  background: var(--jp-brand-color1);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }

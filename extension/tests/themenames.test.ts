@@ -1,41 +1,53 @@
-import { isCourseKitLight, oppositeTheme } from '../src/themenames';
+import {
+  COURSE_THEMES,
+  findCourseTheme,
+  themeButtonIcon
+} from '../src/themenames';
 
-describe('oppositeTheme', () => {
-  it.each([
-    ['Course Kit Light', false, 'Course Kit Dark'],
-    ['Course Kit Sepia', false, 'Course Kit Dark'],
-    ['Course Kit Sage', false, 'Course Kit Dark'],
-    ['Course Kit Dark', true, 'Course Kit Light'],
-    ['JupyterLab Light', false, 'JupyterLab Dark'],
-    ['JupyterLab Dark', true, 'JupyterLab Light']
-  ])('switches %s within its own family', (current, isDark, expected) => {
-    expect(oppositeTheme(current, isDark)).toBe(expected);
+describe('COURSE_THEMES', () => {
+  it('lists only the four Course Kit themes, Light first and Dark last', () => {
+    expect(COURSE_THEMES.map(t => t.name)).toEqual([
+      'Course Kit Light',
+      'Course Kit Sepia',
+      'Course Kit Sage',
+      'Course Kit Dark'
+    ]);
   });
 
-  it('returns from dark to the light-family theme used last', () => {
-    expect(oppositeTheme('Course Kit Dark', true, 'Course Kit Sepia')).toBe(
-      'Course Kit Sepia'
-    );
-    expect(oppositeTheme('Course Kit Dark', true, 'Course Kit Sage')).toBe(
-      'Course Kit Sage'
-    );
-    expect(oppositeTheme('Course Kit Dark', true, 'JupyterLab Light')).toBe(
-      'Course Kit Light'
-    );
+  it('builds Sepia and Sage on the light theme with their own variant', () => {
+    expect(findCourseTheme('Course Kit Sepia')).toMatchObject({
+      mode: 'light',
+      variant: 'sepia'
+    });
+    expect(findCourseTheme('Course Kit Sage')).toMatchObject({
+      mode: 'light',
+      variant: 'sage'
+    });
+    expect(findCourseTheme('Course Kit Dark')).toMatchObject({
+      mode: 'dark',
+      variant: null
+    });
   });
 
-  it('falls back to the Course Kit for other themes or none', () => {
-    expect(oppositeTheme('JupyterLab Dark High Contrast', true)).toBe(
-      'Course Kit Light'
-    );
-    expect(oppositeTheme(null, false)).toBe('Course Kit Dark');
+  it('does not know the stock JupyterLab themes', () => {
+    expect(findCourseTheme('JupyterLab Light')).toBeUndefined();
+    expect(findCourseTheme(null)).toBeUndefined();
   });
 });
 
-describe('isCourseKitLight', () => {
-  it('knows the light family', () => {
-    expect(isCourseKitLight('Course Kit Sage')).toBe(true);
-    expect(isCourseKitLight('Course Kit Dark')).toBe(false);
-    expect(isCourseKitLight(null)).toBe(false);
+describe('themeButtonIcon', () => {
+  it.each([
+    ['Course Kit Light', true, 'sun'],
+    ['Course Kit Sepia', true, 'book'],
+    ['Course Kit Sage', true, 'leaf'],
+    ['Course Kit Dark', false, 'moon']
+  ])('shows the icon of %s', (name, isLight, icon) => {
+    expect(themeButtonIcon(name, isLight)).toBe(icon);
+  });
+
+  it('falls back to sun or moon for stock themes or none', () => {
+    expect(themeButtonIcon('JupyterLab Light', true)).toBe('sun');
+    expect(themeButtonIcon('JupyterLab Dark', false)).toBe('moon');
+    expect(themeButtonIcon(null, true)).toBe('sun');
   });
 });

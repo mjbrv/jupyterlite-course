@@ -9,44 +9,70 @@ export const DARK_THEME = 'Course Kit Dark';
 export const SEPIA_THEME = 'Course Kit Sepia';
 export const SAGE_THEME = 'Course Kit Sage';
 
-/** The light-family Course Kit themes, in menu order, with their variant key. */
-export const LIGHT_VARIANTS: ReadonlyArray<{
+/** Which picture the theme button shows. */
+export type ThemeIcon = 'sun' | 'moon' | 'book' | 'leaf';
+
+export interface ICourseTheme {
+  /** The name JupyterLab stores. */
   name: string;
+  /** Shown after the brand name, and alone in the top-bar dropdown. */
   label: string;
+  /** Which stock JupyterLab theme it builds on. */
+  mode: 'light' | 'dark';
+  /** data-ck-variant on <html>; null for plain Light and Dark. */
   variant: string | null;
-}> = [
-  { name: LIGHT_THEME, label: 'Light', variant: null },
-  { name: SEPIA_THEME, label: 'Sepia', variant: 'sepia' },
-  { name: SAGE_THEME, label: 'Sage', variant: 'sage' }
-];
-
-const STOCK_LIGHT_THEME = 'JupyterLab Light';
-const STOCK_DARK_THEME = 'JupyterLab Dark';
-
-/** True for a Course Kit theme that is light, Sepia and Sage included. */
-export function isCourseKitLight(name: string | null): boolean {
-  return LIGHT_VARIANTS.some(v => v.name === name);
+  icon: ThemeIcon;
 }
 
 /**
- * The theme the sun / moon button switches to. Someone who picked a stock
- * JupyterLab theme stays with the stock look; everyone else gets the Course Kit.
- * Going back from dark returns to `lastLight`, the light-family Course Kit theme
- * used last (Light, Sepia or Sage).
+ * Every Course Kit theme, in the order the top-bar dropdown lists them. Only
+ * these appear there; the stock JupyterLab themes stay in Settings → Theme.
  */
-export function oppositeTheme(
-  current: string | null,
-  isDark: boolean,
-  lastLight: string = LIGHT_THEME
-): string {
-  if (current === STOCK_LIGHT_THEME) {
-    return STOCK_DARK_THEME;
+export const COURSE_THEMES: ReadonlyArray<ICourseTheme> = [
+  {
+    name: LIGHT_THEME,
+    label: 'Light',
+    mode: 'light',
+    variant: null,
+    icon: 'sun'
+  },
+  {
+    name: SEPIA_THEME,
+    label: 'Sepia',
+    mode: 'light',
+    variant: 'sepia',
+    icon: 'book'
+  },
+  {
+    name: SAGE_THEME,
+    label: 'Sage',
+    mode: 'light',
+    variant: 'sage',
+    icon: 'leaf'
+  },
+  {
+    name: DARK_THEME,
+    label: 'Dark',
+    mode: 'dark',
+    variant: null,
+    icon: 'moon'
   }
-  if (current === STOCK_DARK_THEME) {
-    return STOCK_LIGHT_THEME;
-  }
-  if (!isDark) {
-    return DARK_THEME;
-  }
-  return isCourseKitLight(lastLight) ? lastLight : LIGHT_THEME;
+];
+
+/** The Course Kit theme with this name, if it is one. */
+export function findCourseTheme(
+  name: string | null | undefined
+): ICourseTheme | undefined {
+  return COURSE_THEMES.find(t => t.name === name);
+}
+
+/**
+ * The picture for the theme button: the current Course Kit theme's own icon, or
+ * a sun or moon when a stock JupyterLab theme (or none yet) is active.
+ */
+export function themeButtonIcon(
+  current: string | null | undefined,
+  isLight: boolean
+): ThemeIcon {
+  return findCourseTheme(current)?.icon ?? (isLight ? 'sun' : 'moon');
 }
