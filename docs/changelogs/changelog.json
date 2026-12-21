@@ -8,6 +8,15 @@
                            "summary":  "sepia and sage themes",
                            "description":  "Adds Sepia (warm paper) and Sage (soft green) reading themes beside Light and Dark; the sun / moon button returns from dark to the light-family theme used last.",
                            "file":  "docs/changelogs/2026-12-21/1. sepia-and-sage-themes-2026-12-21-0019.md"
+                       },
+                       {
+                           "counter":  2,
+                           "time":  "00:20",
+                           "branch":  "ship-flow",
+                           "commit":  "f993fcb",
+                           "summary":  "auto push and changelogs",
+                           "description":  "Every approved commit is now pushed right away; major changes first get a dated changelog file and an entry in docs/changelogs/changelog.json.",
+                           "file":  "docs/changelogs/2026-12-21/2. auto-push-and-changelogs-2026-12-21-0020.md"
                        }
                    ]
 }
