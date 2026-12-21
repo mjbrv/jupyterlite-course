@@ -220,6 +220,20 @@ test('keeps the Run button at the top and the cell number at the bottom of a tal
   const input = cell.locator('.jp-InputArea');
   await expect(run).toHaveText('Run');
 
+  // The space left of the editor still belongs to the prompt, which is what
+  // JupyterLab picks a cell up by to drag it.
+  const gutter = await prompt.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const area = node.parentElement!.getBoundingClientRect();
+    const at = document.elementFromPoint(
+      box.left + box.width / 2,
+      area.top + 150
+    );
+    return { isPrompt: at === node, above: box.top - (area.top + 150) };
+  });
+  expect(gutter.above).toBeGreaterThan(100);
+  expect(gutter.isPrompt).toBe(true);
+
   // At the top of the notebook: the button is level with the cell's first
   // line, and the number is at the bottom of the window, not of the cell.
   const view = (await scroller.boundingBox())!;

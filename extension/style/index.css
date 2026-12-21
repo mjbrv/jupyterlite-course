@@ -11,16 +11,20 @@
    then the narration button. The column shows while the pointer is on the cell
    or the cell is selected, and stays at the top of the part of the input that
    is in view. The cell's prompt ("[1]:") always shows, at the bottom of that
-   part. index.ts sets --course-side-height from the sizes in cellside.ts. */
-.jp-Notebook.jp-course-side-rail {
-  /* Room for a labelled button; the same for every cell, so editors line up. */
-  --jp-cell-prompt-width: 92px;
-
+   part. index.ts sets --course-side-height from the sizes in cellside.ts, and
+   marks every notebook it looks after with jp-course-notebook. */
+.jp-Notebook.jp-course-notebook {
   /* One line of prompt text with its padding and border. */
   --course-prompt-height: calc(
     var(--jp-code-font-size) * var(--jp-code-line-height) + 2 *
       (var(--jp-code-padding) + var(--jp-border-width))
   );
+}
+
+/* Only while the Run button is on. */
+.jp-Notebook.jp-course-side-rail {
+  /* Room for a labelled button; the same for every cell, so editors line up. */
+  --jp-cell-prompt-width: 92px;
 }
 
 /* JupyterLab's caret for collapsing a heading sits at the top of the prompt,
@@ -89,17 +93,35 @@
    It sits at the bottom of the input and follows the bottom of the notebook's
    view up while the rest of the cell is still below it. The margins keep the
    column and the prompt off each other when only a sliver of the cell shows,
-   and make a short cell tall enough for both. */
-.jp-course-side-rail .jp-CodeCell .jp-InputArea {
+   and make a short cell tall enough for both. This holds with or without the
+   Run button. */
+.jp-course-notebook .jp-CodeCell .jp-InputArea {
   /* JupyterLab's "hidden" would make the area its own scroller, and the prompt
      would follow that instead of the notebook. */
   overflow: clip;
 }
 
-.jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+.jp-course-notebook .jp-CodeCell .jp-InputPrompt {
   position: sticky;
   bottom: 0;
   align-self: flex-end;
+
+  /* Cut long numbers off at the sides as before, but let the strip below
+     reach up out of the box. */
+  overflow: clip visible;
+}
+
+/* JupyterLab picks a cell up for dragging by its prompt, which used to fill
+   the space left of the editor. This strip, part of the prompt, fills that
+   space again; the input area cuts it off at its top. A window's height
+   covers all of it that can be in view. */
+.jp-course-notebook .jp-CodeCell .jp-InputPrompt::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 100vh;
 }
 
 .jp-CodeCell.jp-course-has-side .jp-InputPrompt {
@@ -114,10 +136,15 @@
 /* A narrow window stacks the prompt above the editor; there the prompt goes
    back under the column and neither follows the view. */
 @media only screen and (width <= 760px) {
-  .jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+  .jp-course-notebook .jp-CodeCell .jp-InputPrompt,
+  .jp-CodeCell.jp-course-has-side .jp-InputPrompt {
     position: static;
     align-self: auto;
     margin-top: 0;
+  }
+
+  .jp-course-notebook .jp-CodeCell .jp-InputPrompt::after {
+    content: none;
   }
 
   .jp-Cell.jp-course-has-side .jp-InputPrompt {
@@ -614,9 +641,14 @@
     display: none;
   }
 
-  .jp-course-side-rail .jp-CodeCell .jp-InputPrompt {
+  .jp-course-notebook .jp-CodeCell .jp-InputPrompt,
+  .jp-CodeCell.jp-course-has-side .jp-InputPrompt {
     position: static;
     margin-top: 0;
+  }
+
+  .jp-course-notebook .jp-CodeCell .jp-InputPrompt::after {
+    content: none;
   }
 }
 

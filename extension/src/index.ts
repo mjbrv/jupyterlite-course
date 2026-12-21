@@ -40,7 +40,7 @@ import {
   runningIcon,
   tocIcon
 } from '@jupyterlab/ui-components';
-import { BoxLayout, Widget } from '@lumino/widgets';
+import { BoxLayout, PanelLayout, Widget } from '@lumino/widgets';
 
 import {
   formatClock,
@@ -83,8 +83,7 @@ const ICON_PLAY =
 // The column sits in the row that holds the cell's input, so it can stay in
 // view while that row scrolls; a cell not yet drawn has no such row, and the
 // column waits in the cell itself until it does.
-const INPUT_ROW_SELECTOR = ':scope > .jp-Cell-inputWrapper';
-const SIDE_SELECTOR = `:scope > .jp-course-side, ${INPUT_ROW_SELECTOR} > .jp-course-side`;
+const INPUT_ROW_CLASS = 'jp-Cell-inputWrapper';
 const RUNBAR_SELECTOR = ':scope > .jp-course-runbar';
 const PLAY_SELECTOR = ':scope > .jp-course-play';
 const ICON_STOP =
@@ -590,8 +589,25 @@ const plugin: JupyterFrontEndPlugin<void> = {
     // of the input that is in view; the cell's own prompt ("[1]:") stays at
     // the bottom of that part. The styles in index.css do both.
 
+    // Each cell's column is kept here and its input row is found among the
+    // cell's own parts, never by searching the page: JupyterLab's "full"
+    // windowing takes the input row out of a code cell that is out of view,
+    // and the column must still be found then to keep its status up to date.
+    const sides = new WeakMap<Cell, HTMLElement>();
+
     function findSide(cell: Cell): HTMLElement | null {
-      return cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
+      return sides.get(cell) ?? null;
+    }
+
+    function inputRow(cell: Cell): HTMLElement | null {
+      // Every kind of cell lays its parts out in a panel.
+      const parts = (cell.layout as PanelLayout | null)?.widgets ?? [];
+      for (const part of parts) {
+        if (part.hasClass(INPUT_ROW_CLASS)) {
+          return part.node;
+        }
+      }
+      return null;
     }
 
     /**
@@ -600,8 +616,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
      * it first.
      */
     function homeSide(cell: Cell, side: HTMLElement): void {
-      const home =
-        cell.node.querySelector<HTMLElement>(INPUT_ROW_SELECTOR) ?? cell.node;
+      const home = inputRow(cell) ?? cell.node;
       if (side.parentElement !== home) {
         home.appendChild(side);
       }
@@ -612,6 +627,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       if (!side) {
         side = document.createElement('div');
         side.className = 'jp-course-side';
+        sides.set(cell, side);
       }
       homeSide(cell, side);
       return side;
@@ -636,12 +652,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
       } else {
         cell.node.style.removeProperty('--course-side-height');
         side?.remove();
+        sides.delete(cell);
       }
     }
 
     function decorate(panel: NotebookPanel): void {
       // A wider space left of the editor, so a labelled button fits there.
       panel.content.node.classList.toggle('jp-course-side-rail', showRunButton);
+      // Marks the notebook for the styles that place each cell's number.
+      panel.content.node.classList.add('jp-course-notebook');
       for (const cell of panel.content.widgets) {
         if (!decorated.has(cell)) {
           decorated.add(cell);
