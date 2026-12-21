@@ -1,7 +1,8 @@
 /* ==========================================================================
    Course Kit themes — colours, fonts and corners
 
-   "Course Kit Light" and "Course Kit Dark" load the stock JupyterLab theme and
+   "Course Kit Light" and "Course Kit Dark" (and the Sepia and Sage reading
+   variants of Light, at the end of this file) load the stock JupyterLab theme and
    then set data-ck-theme="light|dark" on <html> (see `themes` in src/index.ts).
    Everything here overrides the stock theme's own variables, so a variable that
    is not listed keeps its stock value.
@@ -206,4 +207,185 @@
   --jp-mirror-editor-link-color: #93c5fd;
   --jp-mirror-editor-error-color: #f87171;
   --jp-mirror-editor-hr-color: #4a5370;
+}
+
+/* ==========================================================================
+   Reading variants: "Sepia" and "Sage"
+
+   Both are the light theme with data-ck-variant set as well (see `themes` in
+   src/index.ts), so every light rule here and in chrome.css still applies and
+   only the colours below change. Their selectors carry two attributes, so they
+   win over the plain light block.
+   ========================================================================== */
+
+/* ---------- Sepia: warm, yellowish paper with brown ink ---------- */
+:root[data-ck-theme='light'][data-ck-variant='sepia'] {
+  --ck-frame: #e9dfc6;
+
+  /* Course palette (style/index.css): buttons, badges and the lesson banner. */
+  --course-accent: #a1601c;
+  --course-run-ink: #7c4a12;
+  --course-hero-background: linear-gradient(
+    135deg,
+    #7c4a12 0%,
+    #a1601c 55%,
+    #b45309 100%
+  );
+  --course-hero-shadow: rgba(124, 74, 18, 0.25);
+
+  --jp-brand-color0: #7c4a12;
+  --jp-brand-color1: #a1601c;
+  --jp-brand-color2: #c98d45;
+  --jp-brand-color3: #ead3ac;
+  --jp-brand-color4: #f7ecd6;
+
+  --jp-layout-color0: #fbf5e6;
+  --jp-layout-color1: #fbf5e6;
+  --jp-layout-color2: #f2e8d0;
+  --jp-layout-color3: #dccdab;
+  --jp-layout-color4: #8f7f62;
+  --jp-inverse-layout-color0: #2b2216;
+  --jp-inverse-layout-color1: #3a2e1f;
+
+  --jp-border-color0: #cfbe98;
+  --jp-border-color1: #dccdab;
+  --jp-border-color2: #e8dcc0;
+  --jp-border-color3: #f0e7d2;
+  --jp-inverse-border-color: #8f7f62;
+
+  --jp-ui-font-color0: #2b2216;
+  --jp-ui-font-color1: rgba(43, 34, 22, 0.9);
+  --jp-ui-font-color2: rgba(43, 34, 22, 0.64);
+  --jp-ui-font-color3: rgba(43, 34, 22, 0.44);
+  --jp-content-font-color0: #2b2216;
+  --jp-content-font-color1: rgba(43, 34, 22, 0.92);
+  --jp-content-font-color2: rgba(43, 34, 22, 0.64);
+  --jp-content-font-color3: rgba(43, 34, 22, 0.44);
+  --jp-content-link-color: #8a4b0f;
+  --jp-content-link-visited-color: #7a3e6b;
+
+  --jp-cell-editor-background: #f5ecd7;
+  --jp-cell-editor-border-color: #e3d5b5;
+  --jp-cell-editor-active-background: #fdf8ec;
+  --jp-cell-prompt-not-active-font-color: #7a6a4f;
+  --jp-notebook-multiselected-color: #f3e3c3;
+  --jp-rendermime-table-row-background: #f5ecd7;
+  --jp-rendermime-table-row-hover-background: #f0dfbd;
+  --jp-toolbar-active-background: #eadfc4;
+  --jp-input-background: #f5ecd7;
+  --jp-input-border-color: #cfbe98;
+  --jp-editor-selected-background: #ebdfc2;
+  --jp-editor-selected-focused-background: #e8d2a6;
+
+  /* Code colours: muted, warm, still easy to tell apart. */
+  --jp-mirror-editor-keyword-color: #8b3a8f;
+  --jp-mirror-editor-builtin-color: #1f6f78;
+  --jp-mirror-editor-def-color: #2b5797;
+  --jp-mirror-editor-variable-color: #3a2e1f;
+  --jp-mirror-editor-variable-2-color: #2b5797;
+  --jp-mirror-editor-variable-3-color: #1f6f78;
+  --jp-mirror-editor-property-color: #2b5797;
+  --jp-mirror-editor-punctuation-color: #6b5b42;
+  --jp-mirror-editor-operator-color: #a3324f;
+  --jp-mirror-editor-number-color: #a1500f;
+  --jp-mirror-editor-atom-color: #a1500f;
+  --jp-mirror-editor-string-color: #4d7a1f;
+  --jp-mirror-editor-string-2-color: #1f6f78;
+  --jp-mirror-editor-comment-color: #8f7f62;
+  --jp-mirror-editor-meta-color: #8b3a8f;
+  --jp-mirror-editor-qualifier-color: #6b5b42;
+  --jp-mirror-editor-bracket-color: #8f7f62;
+  --jp-mirror-editor-tag-color: #a3324f;
+  --jp-mirror-editor-attribute-color: #2b5797;
+  --jp-mirror-editor-header-color: #7c4a12;
+  --jp-mirror-editor-quote-color: #4d7a1f;
+  --jp-mirror-editor-link-color: #2b5797;
+  --jp-mirror-editor-error-color: #b42318;
+  --jp-mirror-editor-hr-color: #b8a782;
+}
+
+/* ---------- Sage: soft green paper, low glare for long study sessions ---------- */
+:root[data-ck-theme='light'][data-ck-variant='sage'] {
+  --ck-frame: #d9e4d6;
+
+  /* Course palette (style/index.css): buttons, badges and the lesson banner. */
+  --course-accent: #2f7a5a;
+  --course-run-ink: #1f5e45;
+  --course-hero-background: linear-gradient(
+    135deg,
+    #1f5e45 0%,
+    #2f7a5a 55%,
+    #1d6b8a 100%
+  );
+  --course-hero-shadow: rgba(31, 94, 69, 0.25);
+
+  --jp-brand-color0: #1f5e45;
+  --jp-brand-color1: #2f7a5a;
+  --jp-brand-color2: #5fa384;
+  --jp-brand-color3: #bcdccb;
+  --jp-brand-color4: #e6f2ea;
+
+  --jp-layout-color0: #f1f6ee;
+  --jp-layout-color1: #f1f6ee;
+  --jp-layout-color2: #e4ece0;
+  --jp-layout-color3: #c7d4c3;
+  --jp-layout-color4: #74846f;
+  --jp-inverse-layout-color0: #18241c;
+  --jp-inverse-layout-color1: #223027;
+
+  --jp-border-color0: #b7c7b2;
+  --jp-border-color1: #c7d4c3;
+  --jp-border-color2: #d8e2d4;
+  --jp-border-color3: #e4ece0;
+  --jp-inverse-border-color: #74846f;
+
+  --jp-ui-font-color0: #18241c;
+  --jp-ui-font-color1: rgba(24, 36, 28, 0.9);
+  --jp-ui-font-color2: rgba(24, 36, 28, 0.64);
+  --jp-ui-font-color3: rgba(24, 36, 28, 0.44);
+  --jp-content-font-color0: #18241c;
+  --jp-content-font-color1: rgba(24, 36, 28, 0.92);
+  --jp-content-font-color2: rgba(24, 36, 28, 0.64);
+  --jp-content-font-color3: rgba(24, 36, 28, 0.44);
+  --jp-content-link-color: #1d6b8a;
+  --jp-content-link-visited-color: #6b4c9a;
+
+  --jp-cell-editor-background: #e8efe4;
+  --jp-cell-editor-border-color: #d0dccb;
+  --jp-cell-editor-active-background: #f7faf5;
+  --jp-cell-prompt-not-active-font-color: #5d6e59;
+  --jp-notebook-multiselected-color: #dcebe1;
+  --jp-rendermime-table-row-background: #e8efe4;
+  --jp-rendermime-table-row-hover-background: #d8e9dd;
+  --jp-toolbar-active-background: #dbe5d7;
+  --jp-input-background: #e8efe4;
+  --jp-input-border-color: #b7c7b2;
+  --jp-editor-selected-background: #d8e2d4;
+  --jp-editor-selected-focused-background: #c5dccd;
+
+  /* Code colours */
+  --jp-mirror-editor-keyword-color: #7b3fa0;
+  --jp-mirror-editor-builtin-color: #146a7a;
+  --jp-mirror-editor-def-color: #1f5fa8;
+  --jp-mirror-editor-variable-color: #223027;
+  --jp-mirror-editor-variable-2-color: #1d6b8a;
+  --jp-mirror-editor-variable-3-color: #146a7a;
+  --jp-mirror-editor-property-color: #1d6b8a;
+  --jp-mirror-editor-punctuation-color: #4f5f4b;
+  --jp-mirror-editor-operator-color: #a8325e;
+  --jp-mirror-editor-number-color: #a65a0c;
+  --jp-mirror-editor-atom-color: #a65a0c;
+  --jp-mirror-editor-string-color: #2f7a2f;
+  --jp-mirror-editor-string-2-color: #146a7a;
+  --jp-mirror-editor-comment-color: #74846f;
+  --jp-mirror-editor-meta-color: #7b3fa0;
+  --jp-mirror-editor-qualifier-color: #4f5f4b;
+  --jp-mirror-editor-bracket-color: #74846f;
+  --jp-mirror-editor-tag-color: #a8325e;
+  --jp-mirror-editor-attribute-color: #1f5fa8;
+  --jp-mirror-editor-header-color: #1f5e45;
+  --jp-mirror-editor-quote-color: #2f7a2f;
+  --jp-mirror-editor-link-color: #1f5fa8;
+  --jp-mirror-editor-error-color: #b42318;
+  --jp-mirror-editor-hr-color: #a3b39e;
 }
