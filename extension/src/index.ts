@@ -35,12 +35,14 @@ import {
   NotebookActions,
   NotebookPanel
 } from '@jupyterlab/notebook';
+import { IDefaultFileBrowser } from '@jupyterlab/filebrowser';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import {
   bugIcon,
   buildIcon,
   extensionIcon,
   folderIcon,
+  markdownIcon,
   notebookIcon,
   runningIcon,
   tocIcon
@@ -63,6 +65,7 @@ import {
 } from './lesson';
 import { sideAction, sideHeight } from './cellside';
 import { LessonProgress } from './lessonprogress';
+import { isMarkdownPath } from './mdpreview';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
@@ -1827,4 +1830,107 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default [plugin, branding, themes, icons, themeToggle];
+/**
+ * "Show Markdown Preview" on a markdown file's tab and on the file in the file
+ * browser, as well as in the editor, where it replaces JupyterLab's own entry.
+ * The preview opens as a tab next to the current one rather than splitting the
+ * screen.
+ */
+const markdownPreview: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:markdown-preview',
+  description: 'Show Markdown Preview from tabs and the file browser, opened as a tab.',
+  autoStart: true,
+  optional: [IDefaultFileBrowser],
+  activate: (app: JupyterFrontEnd, browser: IDefaultFileBrowser | null) => {
+    const CMD = 'course-kit:markdown-preview';
+
+    const pathOf = (widget: Widget | null | undefined): string | null => {
+      const path = (widget as { context?: { path?: unknown } } | null)?.context
+        ?.path;
+      return typeof path === 'string' ? path : null;
+    };
+
+    const isPreview = (widget: Widget | null | undefined) =>
+      !!widget &&
+      (widget.hasClass('jp-MarkdownViewer') ||
+        !!widget.node.querySelector('.jp-MarkdownViewer'));
+
+    const mainWidgetWithin = (node: HTMLElement): Widget | null => {
+      for (const widget of app.shell.widgets('main')) {
+        if (widget.node.contains(node)) {
+          return widget;
+        }
+      }
+      return null;
+    };
+
+    /**
+     * The markdown file the command is about: the right-clicked file in the
+     * file browser, the right-clicked tab, the right-clicked editor, or else
+     * the current tab.
+     */
+    const target = (): string | null => {
+      const item = app.contextMenuHitTest(n =>
+        n.classList.contains('jp-DirListing-item')
+      );
+      if (item) {
+        for (const model of browser?.selectedItems() ?? []) {
+          if (model.type === 'file' && isMarkdownPath(model.path)) {
+            return model.path;
+          }
+        }
+        return null;
+      }
+      const tab = app.contextMenuHitTest(
+        n => n.classList.contains('lm-TabBar-tab') && !!n.dataset.id
+      );
+      let widget: Widget | null | undefined;
+      if (tab) {
+        const id = tab.dataset.id;
+        widget = null;
+        for (const w of app.shell.widgets('main')) {
+          if (w.id === id) {
+            widget = w;
+            break;
+          }
+        }
+      } else {
+        const editor = app.contextMenuHitTest(n =>
+          n.classList.contains('jp-FileEditor')
+        );
+        widget = editor ? mainWidgetWithin(editor) : app.shell.currentWidget;
+      }
+      if (isPreview(widget)) {
+        return null;
+      }
+      const path = pathOf(widget);
+      return isMarkdownPath(path) ? path : null;
+    };
+
+    app.commands.addCommand(CMD, {
+      label: 'Show Markdown Preview',
+      caption: 'Open a rendered preview of this markdown file in a new tab',
+      icon: markdownIcon,
+      isVisible: () => !!target(),
+      execute: async () => {
+        const path = target();
+        if (!path) {
+          return;
+        }
+        await app.commands.execute('markdownviewer:open', {
+          path,
+          options: { mode: 'tab-after' }
+        });
+      }
+    });
+  }
+};
+
+export default [
+  plugin,
+  branding,
+  themes,
+  icons,
+  themeToggle,
+  markdownPreview
+];
