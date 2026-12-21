@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { TOKEN } from '../settings.mjs';
 
-/** Open Course Lab, optionally on a notebook, with a clean layout. */
+/** Open koolGee, optionally on a notebook, with a clean layout. */
 async function open(page: Page, notebook = ''): Promise<void> {
   const path = notebook ? `/lab/tree/${notebook}` : '/lab';
   await page.goto(`${path}?reset&token=${TOKEN}`);
@@ -18,9 +18,9 @@ test('shows the brand instead of JupyterLab', async ({ page }) => {
   await open(page);
   await expect(page.locator('#jp-MainLogo img.ck-brand-logo')).toHaveAttribute(
     'alt',
-    'Course Lab'
+    'koolGee'
   );
-  await expect(page).toHaveTitle(/Course Lab/);
+  await expect(page).toHaveTitle(/koolGee/);
   await expect(page).not.toHaveTitle(/JupyterLab/);
 });
 

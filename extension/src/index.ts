@@ -1524,7 +1524,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
  *
  * Turned on only when the page config sets one of these (a distribution ships them in
  * etc/jupyter/labconfig/page_config.json; JupyterLite reads them from jupyter-lite.json):
- *   "courseKitBrandName": "Course Lab"
+ *   "courseKitBrandName": "koolGee"
  *   "courseKitLogo": "data:image/svg+xml,..."   (any image URL)
  * With neither set, the stock look is left alone.
  */

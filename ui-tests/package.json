@@ -1,5 +1,5 @@
 {
-  "name": "course-lab-ui-tests",
+  "name": "koolgee-ui-tests",
   "private": true,
   "scripts": {
     "test": "playwright test"

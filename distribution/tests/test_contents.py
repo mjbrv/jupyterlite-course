@@ -1,4 +1,4 @@
-"""Which hidden files Course Lab shows, opens and creates."""
+"""Which hidden files koolGee shows, opens and creates."""
 import asyncio
 import ctypes
 import sys
@@ -6,7 +6,7 @@ import sys
 import pytest
 from tornado import web
 
-from course_lab.contents import CourseContentsManager
+from koolgee.contents import CourseContentsManager
 
 TEXT = {"type": "file", "format": "text", "content": "hello"}
 

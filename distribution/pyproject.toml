@@ -3,7 +3,7 @@ requires = ["hatchling>=1.5.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "course-lab"
+name = "koolgee"
 version = "0.2.0"
 description = "JupyterLab with the Course Kit, custom branding and default settings."
 readme = "README.md"
@@ -16,10 +16,10 @@ dependencies = [
 ]
 
 [project.scripts]
-course-lab = "course_lab.__main__:main"
+koolgee = "koolgee.__main__:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["course_lab"]
+packages = ["koolgee"]
 
 [tool.hatch.build.targets.wheel.shared-data]
 # Default settings for every user of this install.
