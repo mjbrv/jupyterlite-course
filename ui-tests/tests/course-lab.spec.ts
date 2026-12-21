@@ -48,6 +48,52 @@ test('opens the first lesson with its narration controls', async ({ page }) => {
   await expect(page.locator('.jp-course-lesson-btn')).toHaveText('Play lesson');
 });
 
+/**
+ * Open a notebook, let its kernel connect, and check for a few seconds that its
+ * tab never shows the unsaved-changes dot. JupyterLab writes the kernel's name
+ * and language into the notebook once the kernel is up, so the check runs after
+ * that and keeps watching instead of looking once.
+ */
+async function expectOpensUnchanged(page: Page, notebook: string): Promise<void> {
+  await open(page, notebook);
+  await expect(page.locator('.jp-Toolbar-kernelName')).toHaveText(
+    'Python 3 (ipykernel)',
+    { timeout: 60_000 }
+  );
+  await expect(
+    page.locator('.jp-Notebook-ExecutionIndicator[data-status="idle"]')
+  ).toBeVisible({ timeout: 60_000 });
+  const tab = page.locator('.lm-TabBar-tab', { hasText: notebook });
+  await expect(tab).toHaveClass(/lm-mod-current/);
+  for (let i = 0; i < 12; i++) {
+    await expect(tab).not.toHaveClass(/jp-mod-dirty/, { timeout: 1 });
+    await page.waitForTimeout(250);
+  }
+}
+
+test('opens a lesson without marking it as changed', async ({ page }) => {
+  await expectOpensUnchanged(page, 'lesson-01-html-and-css.ipynb');
+});
+
+test('opens a notebook saved with another kernel name unchanged', async ({
+  page
+}) => {
+  // Like a lesson saved from another Python, or opened in JupyterLite.
+  await expectOpensUnchanged(page, 'other-kernel.ipynb');
+});
+
+test('still marks a notebook as changed after an edit', async ({ page }) => {
+  await open(page, 'other-kernel.ipynb');
+  await expect(page.locator('.jp-Toolbar-kernelName')).toHaveText(
+    'Python 3 (ipykernel)',
+    { timeout: 60_000 }
+  );
+  const tab = page.locator('.lm-TabBar-tab', { hasText: 'other-kernel.ipynb' });
+  await cells(page).nth(1).locator('.cm-content').click();
+  await page.keyboard.type('# edited');
+  await expect(tab).toHaveClass(/jp-mod-dirty/);
+});
+
 test('plays and stops a cell narration', async ({ page }) => {
   await open(page, 'smoke.ipynb');
   const cell = cells(page).first();
@@ -96,4 +142,26 @@ test('runs a cell, saves, and keeps the output after reopening', async ({
 
   await open(page, 'smoke.ipynb');
   await expect(output).toHaveText(/answer 42/);
+});
+
+test('runs a code cell from its Run button and reports the result', async ({
+  page
+}) => {
+  await open(page, 'smoke.ipynb');
+  // Only code cells get the button.
+  await expect(cells(page).first().locator('.jp-course-run')).toHaveCount(0);
+
+  const cell = cells(page).nth(1);
+  const bar = cell.locator('.jp-course-runbar');
+  await expect(bar.locator('.jp-course-run')).toHaveText('Run');
+  await expect(bar.locator('.jp-course-run-status')).toHaveText('');
+
+  await bar.locator('.jp-course-run').click();
+  await expect(cell.locator('.jp-OutputArea-output')).toHaveText(/answer 42/, {
+    timeout: 60_000
+  });
+  await expect(bar).toHaveAttribute('data-state', 'done');
+  await expect(bar.locator('.jp-course-run-status')).toHaveText(
+    /^Ran in [\d.]+ s$/
+  );
 });

@@ -84,6 +84,17 @@ Blue buttons play recorded audio files. Teal buttons use read-aloud. You can cha
 language under **Settings → Settings Editor → Course Kit**. Read-aloud voices depend on the
 student's browser and operating system, so record audio files if you need a consistent voice.
 
+While narration is in use, a **player bar** sits under the lesson with previous, play / pause and
+next, the part you are on, progress through the lesson and a speed button. A lesson's parts are its
+cells that have narration, in order; the bar names each one after its heading (or its bold lead-in,
+or its first words), so a clear heading on each narrated cell makes the bar easier to follow.
+
+Notebooks marked as lessons also get a slim **progress strip** along the top, with or without
+narration: the part you are reading (each `#` or `##` heading starts a part) and how far down the
+lesson you are. Mark a notebook by right-clicking it → **Lesson: Mark This Notebook as a Lesson**,
+which adds `"course": {"lesson": true}` to the notebook's metadata. Students' own notebooks have no
+marker, so they never get the strip.
+
 `content/audio/welcome.mp3` is only a placeholder chime. Replace it with your own recording.
 
 ### Styled content

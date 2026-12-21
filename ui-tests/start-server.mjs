@@ -20,6 +20,8 @@ mkdirSync(join(work, '.git'), { recursive: true });
 writeFileSync(join(work, '.env'), 'EXAMPLE=1\n');
 cpSync(join(here, 'notebooks'), work, { recursive: true });
 writeFileSync(join(work, 'narration.wav'), silentWav(60));
+// Short enough that a test can wait for it to end and the next step to start.
+writeFileSync(join(work, 'short.wav'), silentWav(3));
 cpSync(join(repo, 'content', 'audio'), join(work, 'audio'), { recursive: true });
 const lesson = 'lesson-01-html-and-css.ipynb';
 cpSync(join(repo, 'content', lesson), join(work, lesson));

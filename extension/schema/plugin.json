@@ -1,18 +1,19 @@
 {
   "title": "Course Kit",
-  "description": "Settings for the course kit (per-cell audio narration).",
+  "description": "Settings for the course kit (per-cell audio narration, the narration player bar, the lesson progress strip and the Run button on code cells).",
   "jupyter.lab.menus": {
     "context": [
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
       { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
-      { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 }
+      { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },
+      { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 }
     ]
   },
   "properties": {
     "voiceRate": {
       "type": "number",
       "title": "Narration speed",
-      "description": "Speaking rate for text-to-speech narration (0.5 = slow, 1 = normal, 1.5 = fast).",
+      "description": "How fast narration plays, for audio files and read-aloud text (0.5 = slow, 1 = normal, 1.5 = fast). The speed button on the player bar changes this too.",
       "default": 1,
       "minimum": 0.5,
       "maximum": 2
@@ -22,6 +23,24 @@
       "title": "Narration language",
       "description": "BCP-47 language tag for text-to-speech voices, e.g. en-US, fr-FR, es-ES.",
       "default": "en-US"
+    },
+    "playerBar": {
+      "type": "boolean",
+      "title": "Narration player bar",
+      "description": "Show a bar under the lesson while narration is in use, with previous, play / pause, next, progress and speed.",
+      "default": true
+    },
+    "lessonProgress": {
+      "type": "boolean",
+      "title": "Lesson progress strip",
+      "description": "Show a strip along the top of notebooks marked as lessons (\"course\": {\"lesson\": true} in the notebook's metadata) with the current part and how far down the lesson you are.",
+      "default": true
+    },
+    "cellRunButton": {
+      "type": "boolean",
+      "title": "Run button on code cells",
+      "description": "Show a Run button and a short status (for example \"Ran in 0.3 s\") above every code cell.",
+      "default": true
     }
   },
   "additionalProperties": false,

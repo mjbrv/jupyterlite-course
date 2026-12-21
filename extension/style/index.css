@@ -58,8 +58,9 @@
   margin-left: 0;
 }
 
-/* Make room under the button for the code cell's [1]: prompt */
-.jp-CodeCell.jp-course-has-audio .jp-InputPrompt {
+/* Make room under the button for the code cell's [1]: prompt. With the Run bar
+   shown, the bar's row already gives the narration button its space. */
+.jp-CodeCell.jp-course-has-audio:not(.jp-course-has-run) .jp-InputPrompt {
   padding-top: 30px;
 }
 
@@ -105,6 +106,380 @@
   filter: brightness(1.1);
 }
 
+/* ---------- Narration player bar ----------
+   Docked under the lesson while narration is in use. JupyterLab sizes the row
+   from min-height, so the height is set here and nowhere else. */
+.jp-course-player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 0 14px 0 12px;
+  overflow: hidden;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color1);
+  border-top: 1px solid var(--jp-border-color2);
+  box-shadow: 0 -6px 16px -12px rgba(15, 23, 42, 0.35);
+}
+
+.jp-course-player-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.jp-course-player button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.jp-course-player button:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* Previous, next and close: quiet round buttons. */
+.jp-course-player-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50% !important;
+  color: var(--jp-ui-font-color1);
+  background: transparent;
+}
+
+.jp-course-player-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--course-accent) 14%, transparent);
+}
+
+.jp-course-player-btn:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+/* Play / pause: the one filled button on the bar. */
+.jp-course-player-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50% !important;
+  color: #fff;
+  background: var(--course-accent);
+  transition: transform 0.12s ease;
+}
+
+.jp-course-player-toggle:hover {
+  transform: scale(1.06);
+}
+
+.jp-course-player[data-state='paused'] .jp-course-player-toggle svg {
+  margin-left: 2px;
+}
+
+.jp-course-player-middle {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* "3 of 14" and the step's name; pressing it scrolls to the step. */
+.jp-course-player-where {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+}
+
+.jp-course-player-step {
+  flex: 0 0 auto;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--course-run-ink);
+}
+
+.jp-course-player-title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.jp-course-player-where:hover .jp-course-player-title {
+  text-decoration: underline;
+}
+
+.jp-course-player-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--course-accent) 18%, transparent);
+}
+
+.jp-course-player-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--course-accent);
+  transition: width 0.25s linear;
+}
+
+.jp-course-player-time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-course-player-speed {
+  flex: 0 0 auto;
+  min-width: 48px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--course-accent) 40%, transparent);
+  border-radius: 999px !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--course-run-ink);
+  background: color-mix(in srgb, var(--course-accent) 12%, transparent);
+}
+
+.jp-course-player-speed:hover {
+  background: color-mix(in srgb, var(--course-accent) 24%, transparent);
+}
+
+/* The step the bar is on stays marked while narration is paused. */
+.jp-Cell.jp-course-current:not(.jp-course-playing) {
+  background: color-mix(in srgb, var(--course-accent, #4f46e5) 4%, transparent);
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-course-player-fill,
+  .jp-course-player-toggle {
+    transition: none;
+  }
+}
+
+/* ---------- Lesson progress strip ----------
+   A slim row along the top of notebooks marked as lessons: the current part and
+   how far down the lesson the reader is. */
+.jp-course-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 0 14px;
+  overflow: hidden;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color1);
+  border-bottom: 1px solid var(--jp-border-color2);
+}
+
+.jp-course-progress-label {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 55%;
+}
+
+.jp-course-progress-badge {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--course-accent);
+  background: color-mix(in srgb, var(--course-accent) 12%, transparent);
+}
+
+.jp-course-progress-step {
+  flex: 0 0 auto;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-course-progress-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.jp-course-progress-track {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--course-accent) 16%, transparent);
+}
+
+.jp-course-progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--course-accent);
+  transition: width 0.15s linear;
+}
+
+.jp-course-progress-percent {
+  flex: 0 0 auto;
+  min-width: 3.2em;
+  text-align: right;
+  font-size: var(--jp-ui-font-size0);
+  font-variant-numeric: tabular-nums;
+  color: var(--jp-ui-font-color2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-course-progress-fill {
+    transition: none;
+  }
+}
+
+/* ---------- Run button on code cells ----------
+   A row above the editor: a labelled "Run" pill and a short status. It is a pill
+   with a word on it so it is not mistaken for the round narration button. */
+.jp-CodeCell.jp-course-has-run {
+  position: relative;
+  padding-top: calc(var(--jp-cell-padding) + 30px);
+}
+
+.jp-course-runbar {
+  position: absolute;
+  top: calc(var(--jp-cell-padding) + 2px);
+  /* Lines the row up with the left edge of the editor. */
+  left: calc(
+    var(--jp-cell-padding) + var(--jp-cell-collapser-width) +
+      var(--jp-cell-prompt-width)
+  );
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.jp-course-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 12px 0 9px;
+  border: 1px solid color-mix(in srgb, var(--course-accent) 40%, transparent);
+  border-radius: 999px !important;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: var(--course-run-ink);
+  background: color-mix(in srgb, var(--course-accent) 12%, transparent);
+  transition: background 0.12s ease;
+}
+
+.jp-course-run:hover {
+  background: color-mix(in srgb, var(--course-accent) 24%, transparent);
+}
+
+.jp-course-run:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* While the cell runs, the same button stops it. */
+.jp-course-runbar[data-state='running'] .jp-course-run {
+  border-color: color-mix(in srgb, var(--course-stop) 45%, transparent);
+  color: var(--course-stop);
+  background: color-mix(in srgb, var(--course-stop) 12%, transparent);
+}
+
+.jp-course-runbar[data-state='running'] .jp-course-run:hover {
+  background: color-mix(in srgb, var(--course-stop) 24%, transparent);
+}
+
+.jp-course-run-status {
+  color: var(--jp-ui-font-color2);
+  white-space: nowrap;
+}
+
+.jp-course-runbar[data-state='done'] .jp-course-run-status::before {
+  content: '\2713\00a0';
+  font-weight: 700;
+  color: var(--course-tip);
+}
+
+.jp-course-runbar[data-state='error'] .jp-course-run-status {
+  font-weight: 600;
+  color: var(--course-stop);
+}
+
+.jp-course-runbar[data-state='error'] .jp-course-run-status::before {
+  content: '\2715\00a0';
+}
+
+.jp-course-runbar[data-state='running'] .jp-course-run-status {
+  animation: jp-course-running 1.2s ease-in-out infinite;
+}
+
+@keyframes jp-course-running {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-course-runbar[data-state='running'] .jp-course-run-status {
+    animation: none;
+  }
+}
+
+/* Nothing to press on paper. */
+@media print {
+  .jp-course-runbar,
+  .jp-course-play,
+  .jp-course-player,
+  .jp-course-progress {
+    display: none;
+  }
+
+  .jp-CodeCell.jp-course-has-run {
+    padding-top: var(--jp-cell-padding);
+  }
+}
+
 /* ==========================================================================
    Course theme — classes you can use in Markdown and %%html cells
    e.g. <div class="course-tip">…</div>
@@ -116,6 +491,9 @@
   --course-warn: #d97706;
   --course-note: #2563eb;
   --course-radius: 12px;
+  /* Run button: the word on it, and the colour it takes while it reads "Stop". */
+  --course-run-ink: #4338ca;
+  --course-stop: #be123c;
 }
 
 .course-hero {
@@ -248,10 +626,13 @@ body[data-jp-theme-light='false'] {
   --course-tip: #2dd4bf;
   --course-warn: #fbbf24;
   --course-note: #60a5fa;
+  --course-run-ink: #c7d2fe;
+  --course-stop: #fb7185;
 }
 
 body[data-jp-theme-light='false'] .jp-course-play,
 body[data-jp-theme-light='false'] .jp-course-lesson-btn,
+body[data-jp-theme-light='false'] .jp-course-player-toggle,
 body[data-jp-theme-light='false'] .course-objectives li::before {
   color: #0f172a;
 }
@@ -263,6 +644,14 @@ body[data-jp-theme-light='false'] .jp-course-playing > .jp-course-play {
 
 body[data-jp-theme-light='false'] .jp-Cell.jp-course-playing {
   background: color-mix(in srgb, var(--course-accent) 14%, transparent);
+}
+
+body[data-jp-theme-light='false'] .jp-Cell.jp-course-current:not(.jp-course-playing) {
+  background: color-mix(in srgb, var(--course-accent) 7%, transparent);
+}
+
+body[data-jp-theme-light='false'] .jp-course-player {
+  box-shadow: 0 -6px 16px -12px rgba(0, 0, 0, 0.8);
 }
 
 body[data-jp-theme-light='false'] .course-tip {

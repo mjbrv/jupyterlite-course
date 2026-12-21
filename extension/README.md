@@ -3,7 +3,20 @@
 A JupyterLab / JupyterLite extension for course notebooks:
 
 - **▶ play button on each cell** that has narration attached
-- **Play lesson** button in the notebook toolbar that narrates every cell in order
+- **Play lesson** button in the notebook toolbar that narrates every cell in order. It only shows on
+  notebooks that have narration, so a notebook without any carries no narration controls
+- **Narration player bar** docked under the lesson while narration is in use: previous, play / pause,
+  next, which part you are on (`3 of 14` and its heading), progress through the lesson, and a speed
+  button. Pressing the part's name scrolls to it
+- **Lesson progress strip** along the top of notebooks marked as lessons, whether or not narration is
+  used: the part you are reading (`4 of 8` and its `#` or `##` heading) and how far down the lesson you
+  are. A notebook is a lesson only when its own metadata says so, `"course": {"lesson": true}`;
+  right-click a notebook → **Lesson: Mark This Notebook as a Lesson** to add or remove the marker
+- **Opening a notebook leaves it unchanged**, even when it was saved with another kernel's name (another
+  Python, or Pyodide in JupyterLite): the kernel details JupyterLab writes on first connecting are not
+  counted as an edit. Choosing another kernel later still is
+- **Run button on every code cell**, with a plain status next to it (`Running…`, `Ran in 0.3 s`,
+  `Error`, `Stopped`); while a cell runs, the same button stops it
 - **Course theme** CSS classes (`course-hero`, `course-card`, `course-tip`, `course-note`,
   `course-warning`, `course-grid`, `course-objectives`, `course-badge`) usable in Markdown and `%%html` cells
 
@@ -39,7 +52,9 @@ screen shows it instead of the Jupyter planet.
 
 ## Settings
 
-Settings → Settings Editor → Course Kit: narration speed and language (e.g. `en-US`, `fr-FR`).
+Settings → Settings Editor → Course Kit: narration speed and language (e.g. `en-US`, `fr-FR`),
+and whether to show the narration player bar, the lesson progress strip and the Run button on code cells. The speed applies to
+audio files and read-aloud text alike; the bar's speed button changes the same setting.
 
 ## Build
 
