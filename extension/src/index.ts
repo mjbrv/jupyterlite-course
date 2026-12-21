@@ -65,7 +65,7 @@ import {
 } from './lesson';
 import { sideAction, sideHeight } from './cellside';
 import { LessonProgress } from './lessonprogress';
-import { isMarkdownPath } from './mdpreview';
+import { isMarkdownPath, redirectCommand } from './mdpreview';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
@@ -1844,6 +1844,12 @@ const markdownPreview: JupyterFrontEndPlugin<void> = {
   activate: (app: JupyterFrontEnd, browser: IDefaultFileBrowser | null) => {
     const CMD = 'course-kit:markdown-preview';
 
+    /** A markdown file to preview, and the tab to open the preview beside. */
+    interface ITarget {
+      path: string;
+      ref?: string;
+    }
+
     const pathOf = (widget: Widget | null | undefined): string | null => {
       const path = (widget as { context?: { path?: unknown } } | null)?.context
         ?.path;
@@ -1864,19 +1870,36 @@ const markdownPreview: JupyterFrontEndPlugin<void> = {
       return null;
     };
 
+    const fromWidget = (widget: Widget | null | undefined): ITarget | null => {
+      if (!widget || isPreview(widget)) {
+        return null;
+      }
+      const path = pathOf(widget);
+      return isMarkdownPath(path) ? { path: path!, ref: widget.id } : null;
+    };
+
     /**
      * The markdown file the command is about: the right-clicked file in the
      * file browser, the right-clicked tab, the right-clicked editor, or else
      * the current tab.
      */
-    const target = (): string | null => {
+    const target = (): ITarget | null => {
       const item = app.contextMenuHitTest(n =>
         n.classList.contains('jp-DirListing-item')
       );
       if (item) {
+        // A right-click on a file that is part of a wider selection keeps the
+        // selection, so pick the clicked file out of it by name.
+        const name = item
+          .querySelector('.jp-DirListing-itemText')
+          ?.textContent?.trim();
         for (const model of browser?.selectedItems() ?? []) {
-          if (model.type === 'file' && isMarkdownPath(model.path)) {
-            return model.path;
+          if (
+            model.type === 'file' &&
+            model.name === name &&
+            isMarkdownPath(model.path)
+          ) {
+            return { path: model.path };
           }
         }
         return null;
@@ -1884,28 +1907,28 @@ const markdownPreview: JupyterFrontEndPlugin<void> = {
       const tab = app.contextMenuHitTest(
         n => n.classList.contains('lm-TabBar-tab') && !!n.dataset.id
       );
-      let widget: Widget | null | undefined;
       if (tab) {
-        const id = tab.dataset.id;
-        widget = null;
-        for (const w of app.shell.widgets('main')) {
-          if (w.id === id) {
-            widget = w;
-            break;
+        for (const widget of app.shell.widgets('main')) {
+          if (widget.id === tab.dataset.id) {
+            return fromWidget(widget);
           }
         }
-      } else {
-        const editor = app.contextMenuHitTest(n =>
-          n.classList.contains('jp-FileEditor')
-        );
-        widget = editor ? mainWidgetWithin(editor) : app.shell.currentWidget;
-      }
-      if (isPreview(widget)) {
         return null;
       }
-      const path = pathOf(widget);
-      return isMarkdownPath(path) ? path : null;
+      const editor = app.contextMenuHitTest(n =>
+        n.classList.contains('jp-FileEditor')
+      );
+      return fromWidget(
+        editor ? mainWidgetWithin(editor) : app.shell.currentWidget
+      );
     };
+
+    /** Open the preview as a tab beside `ref` (or the current tab). */
+    const openPreview = (t: ITarget) =>
+      app.commands.execute('markdownviewer:open', {
+        path: t.path,
+        options: t.ref ? { mode: 'tab-after', ref: t.ref } : { mode: 'tab-after' }
+      });
 
     app.commands.addCommand(CMD, {
       label: 'Show Markdown Preview',
@@ -1913,15 +1936,21 @@ const markdownPreview: JupyterFrontEndPlugin<void> = {
       icon: markdownIcon,
       isVisible: () => !!target(),
       execute: async () => {
-        const path = target();
-        if (!path) {
-          return;
+        const t = target();
+        if (t) {
+          await openPreview(t);
         }
-        await app.commands.execute('markdownviewer:open', {
-          path,
-          options: { mode: 'tab-after' }
-        });
       }
+    });
+
+    // JupyterLab's own "Show Markdown Preview" (in the command palette and any
+    // shortcut bound to it) opens the preview split to the right. Once every
+    // plugin has registered its commands, point it at the tab behaviour too.
+    void app.restored.then(() => {
+      redirectCommand(app.commands, 'fileeditor:markdown-preview', () => {
+        const t = fromWidget(app.shell.currentWidget);
+        return t ? openPreview(t) : undefined;
+      });
     });
   }
 };

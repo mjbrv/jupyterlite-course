@@ -19,3 +19,26 @@ export function isMarkdownPath(path: string | null | undefined): boolean {
   }
   return MARKDOWN_EXTENSIONS.includes(name.slice(dot).toLowerCase());
 }
+
+/**
+ * Point an already registered command at a new `execute`, keeping its label,
+ * icon and everything else. Lumino's CommandRegistry has no public way to do
+ * this, so it reaches into the registry's private command table; if that table
+ * is not there (a future Lumino), nothing changes and it returns false.
+ */
+export function redirectCommand(
+  registry: unknown,
+  id: string,
+  execute: (args: Record<string, unknown>) => unknown
+): boolean {
+  const table = (registry as { _commands?: unknown } | null)?._commands;
+  if (!(table instanceof Map)) {
+    return false;
+  }
+  const command = table.get(id) as { execute?: unknown } | undefined;
+  if (!command || typeof command.execute !== 'function') {
+    return false;
+  }
+  command.execute = execute;
+  return true;
+}
