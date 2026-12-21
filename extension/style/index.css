@@ -6,16 +6,47 @@
    Course Kit — per-cell narration button + course theme
    ========================================================================== */
 
-/* ---------- Per-cell play button ---------- */
-.jp-Cell.jp-course-has-audio {
+/* ---------- The column beside each cell ----------
+   In the space left of the editor: the Run (or Render) button and its status,
+   then the narration button. The cell's prompt ("[1]:") moves down under it;
+   index.ts sets --course-side-height from the sizes in cellside.ts. */
+.jp-Notebook.jp-course-side-rail {
+  /* Room for a labelled button; the same for every cell, so editors line up. */
+  --jp-cell-prompt-width: 92px;
+}
+
+.jp-Cell.jp-course-has-side {
   position: relative;
 }
 
-.jp-course-play {
+.jp-Cell.jp-course-has-side .jp-InputPrompt {
+  padding-top: var(--course-side-height, 0);
+}
+
+/* A rendered markdown cell has no prompt; keep the column inside the cell. */
+.jp-Cell.jp-course-has-side .jp-InputArea {
+  min-height: var(--course-side-height, 0);
+}
+
+.jp-course-side {
   position: absolute;
-  top: 6px;
-  left: 14px;
+  top: var(--jp-cell-padding);
+  left: calc(var(--jp-cell-padding) + var(--jp-cell-collapser-width));
   z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  box-sizing: border-box;
+  width: var(--jp-cell-prompt-width);
+  padding-right: 6px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+/* ---------- Per-cell play button ---------- */
+.jp-course-play {
+  flex: 0 0 auto;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -49,19 +80,13 @@
   background: var(--course-accent-2, #0d9488);
 }
 
-.jp-course-playing > .jp-course-play {
+.jp-course-playing .jp-course-side > .jp-course-play {
   background: #e11d48;
   animation: jp-course-pulse 1.4s ease-in-out infinite;
 }
 
-.jp-course-playing > .jp-course-play svg {
+.jp-course-playing .jp-course-side > .jp-course-play svg {
   margin-left: 0;
-}
-
-/* Make room under the button for the code cell's [1]: prompt. With the Run bar
-   shown, the bar's row already gives the narration button its space. */
-.jp-CodeCell.jp-course-has-audio:not(.jp-course-has-run) .jp-InputPrompt {
-  padding-top: 30px;
 }
 
 /* Highlight the cell that is being narrated */
@@ -354,6 +379,32 @@
   transition: width 0.15s linear;
 }
 
+.jp-course-progress-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: -6px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--jp-ui-font-color2);
+  background: transparent;
+}
+
+.jp-course-progress-close:hover {
+  color: var(--jp-ui-font-color0);
+  background: var(--jp-layout-color2);
+}
+
+.jp-course-progress-close:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
 .jp-course-progress-percent {
   flex: 0 0 auto;
   min-width: 3.2em;
@@ -369,37 +420,27 @@
   }
 }
 
-/* ---------- Run button on code cells ----------
-   A row above the editor: a labelled "Run" pill and a short status. It is a pill
-   with a word on it so it is not mistaken for the round narration button. */
-.jp-CodeCell.jp-course-has-run {
-  position: relative;
-  padding-top: calc(var(--jp-cell-padding) + 30px);
-}
-
+/* ---------- Run button on code cells, Render on markdown being edited ----------
+   At the top of the column beside the cell: a labelled pill and, under it, a
+   short status. It is a pill with a word on it so it is not mistaken for the
+   round narration button. */
 .jp-course-runbar {
-  position: absolute;
-  top: calc(var(--jp-cell-padding) + 2px);
-  /* Lines the row up with the left edge of the editor. */
-  left: calc(
-    var(--jp-cell-padding) + var(--jp-cell-collapser-width) +
-      var(--jp-cell-prompt-width)
-  );
-  z-index: 2;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 24px;
-  font-family: var(--jp-ui-font-family);
-  font-size: var(--jp-ui-font-size1);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .jp-course-run {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  box-sizing: border-box;
   height: 24px;
-  padding: 0 12px 0 9px;
+  max-width: 100%;
+  padding: 0 9px 0 6px;
+  white-space: nowrap;
   border: 1px solid color-mix(in srgb, var(--course-accent) 40%, transparent);
   border-radius: 999px !important;
   cursor: pointer;
@@ -431,8 +472,18 @@
 }
 
 .jp-course-run-status {
+  height: 16px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--jp-ui-font-size0);
+  line-height: 16px;
   color: var(--jp-ui-font-color2);
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.jp-course-run-status:empty {
+  display: none;
 }
 
 .jp-course-runbar[data-state='done'] .jp-course-run-status::before {
@@ -468,15 +519,18 @@
 
 /* Nothing to press on paper. */
 @media print {
-  .jp-course-runbar,
-  .jp-course-play,
+  .jp-course-side,
   .jp-course-player,
   .jp-course-progress {
     display: none;
   }
 
-  .jp-CodeCell.jp-course-has-run {
-    padding-top: var(--jp-cell-padding);
+  .jp-Cell.jp-course-has-side .jp-InputPrompt {
+    padding-top: 0;
+  }
+
+  .jp-Cell.jp-course-has-side .jp-InputArea {
+    min-height: 0;
   }
 }
 
@@ -638,7 +692,7 @@ body[data-jp-theme-light='false'] .course-objectives li::before {
 }
 
 /* The playing state keeps its red background, so its icon stays white. */
-body[data-jp-theme-light='false'] .jp-course-playing > .jp-course-play {
+body[data-jp-theme-light='false'] .jp-course-playing .jp-course-side > .jp-course-play {
   color: #fff;
 }
 

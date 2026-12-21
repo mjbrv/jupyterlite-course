@@ -10,17 +10,20 @@
  * - A player bar docked under the lesson while narration is in use: previous,
  *   play / pause, next, the current step, progress and speed.
  * - Right-click a cell to attach / change / remove narration (for course authors).
- * - A "Run" button above every code cell, with a plain status ("Ran in 0.3 s").
+ * - A column beside every cell: a "Run" button on code cells with a plain status
+ *   ("Ran in 0.3 s"), a "Render" button on markdown cells being edited, and
+ *   under them the cell's narration button.
  * - A lesson progress strip along the top of notebooks marked as lessons with
  *     "metadata": { "course": { "lesson": true } }
  *   showing the current part (from # and ## headings) and how far down the reader is.
+ *   Its close button hides it on that open notebook.
  */
 import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
 import { InputDialog, IThemeManager, Notification } from '@jupyterlab/apputils';
-import { Cell } from '@jupyterlab/cells';
+import { Cell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import {
   INotebookTracker,
@@ -53,6 +56,7 @@ import {
   stepLabel,
   stepTitle
 } from './lesson';
+import { sideAction, sideHeight } from './cellside';
 import { LessonProgress } from './lessonprogress';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
@@ -76,6 +80,9 @@ interface ISource {
 
 const ICON_PLAY =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+const SIDE_SELECTOR = ':scope > .jp-course-side';
+const RUNBAR_SELECTOR = ':scope > .jp-course-side > .jp-course-runbar';
+const PLAY_SELECTOR = ':scope > .jp-course-side > .jp-course-play';
 const ICON_STOP =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect fill="currentColor" x="6" y="6" width="12" height="12" rx="2"/></svg>';
 
@@ -424,9 +431,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       (cell, state) => {
         const playing = state === 'playing';
         cell.node.classList.toggle('jp-course-playing', playing);
-        const btn = cell.node.querySelector<HTMLButtonElement>(
-          ':scope > .jp-course-play'
-        );
+        const btn = cell.node.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
         if (btn) {
           btn.innerHTML = playing ? ICON_STOP : ICON_PLAY;
           btn.title = playing ? 'Stop narration' : 'Play narration';
@@ -541,12 +546,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     function updateButton(panel: NotebookPanel, cell: Cell): void {
       const meta = getMeta(cell);
-      let btn = cell.node.querySelector<HTMLButtonElement>(
-        ':scope > .jp-course-play'
-      );
+      let btn = cell.node.querySelector<HTMLButtonElement>(PLAY_SELECTOR);
       cell.node.classList.toggle('jp-course-has-audio', !!meta);
       if (!meta) {
         btn?.remove();
+        layoutSide(cell);
         if (session?.cell === cell) {
           closeSession();
         } else if (player.current === cell) {
@@ -568,15 +572,57 @@ const plugin: JupyterFrontEndPlugin<void> = {
           toggleCell(panel, cell);
         });
         btn.addEventListener('dblclick', ev => ev.stopPropagation());
-        cell.node.appendChild(btn);
+        // Under the Run button, which is always first in the column.
+        sideOf(cell).append(btn);
       }
       btn.classList.toggle('jp-course-play-tts', !meta.audio);
+      layoutSide(cell);
+    }
+
+    // ----- The column beside each cell -----
+    // It sits in the space left of the editor: the Run (or Render) button and
+    // its status first, then the narration button. The cell's own prompt
+    // ("[1]:") moves down below it.
+
+    function sideOf(cell: Cell): HTMLElement {
+      let side = cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
+      if (!side) {
+        side = document.createElement('div');
+        side.className = 'jp-course-side';
+        cell.node.appendChild(side);
+      }
+      return side;
+    }
+
+    /** Make room for the column, or put it away once it is empty. */
+    function layoutSide(cell: Cell): void {
+      const side = cell.node.querySelector<HTMLElement>(SIDE_SELECTOR);
+      const bar = side?.querySelector<HTMLElement>(':scope > .jp-course-runbar');
+      const status = bar?.querySelector<HTMLElement>('.jp-course-run-status');
+      const height = sideHeight({
+        action: !!bar,
+        status: !!status?.textContent,
+        play: !!side?.querySelector(':scope > .jp-course-play')
+      });
+      cell.node.classList.toggle('jp-course-has-side', height > 0);
+      if (height > 0) {
+        cell.node.style.setProperty('--course-side-height', `${height}px`);
+      } else {
+        cell.node.style.removeProperty('--course-side-height');
+        side?.remove();
+      }
     }
 
     function decorate(panel: NotebookPanel): void {
+      // A wider space left of the editor, so a labelled button fits there.
+      panel.content.node.classList.toggle('jp-course-side-rail', showRunButton);
       for (const cell of panel.content.widgets) {
         if (!decorated.has(cell)) {
           decorated.add(cell);
+          if (cell instanceof MarkdownCell) {
+            // Render shows only while the cell is being edited.
+            cell.renderedChanged.connect(() => updateRunBar(panel, cell));
+          }
           cell.model.metadataChanged.connect(() => {
             updateButton(panel, cell);
             // Narration added or removed: the toolbar button may come or go.
@@ -597,9 +643,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
       render();
     }
 
-    // ----- Run button on code cells -----
+    // ----- Run button on code cells, Render button on markdown -----
     // The bar holds a labelled Run button and a status. It is a pill with a word
-    // on it so it cannot be mistaken for the round narration button.
+    // on it so it cannot be mistaken for the round narration button. Markdown
+    // being edited gets the same pill saying Render, with no status.
 
     /** Record a new state for a cell and redraw its bar. */
     function setRun(cell: Cell, state: RunState): void {
@@ -616,10 +663,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     function renderRunBar(cell: Cell): void {
-      const bar = cell.node.querySelector<HTMLElement>(
-        ':scope > .jp-course-runbar'
-      );
+      const bar = cell.node.querySelector<HTMLElement>(RUNBAR_SELECTOR);
       if (!bar) {
+        return;
+      }
+      if (bar.dataset.kind === 'render') {
+        const btn = bar.querySelector<HTMLButtonElement>('.jp-course-run')!;
+        btn.innerHTML = ICON_PLAY + '<span>Render</span>';
+        btn.title = 'Show this cell as formatted text (Ctrl + Enter)';
         return;
       }
       const run = runs.get(cell);
@@ -636,6 +687,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
         : 'Run this cell (Shift + Enter runs it and moves on)';
       status.textContent =
         running && run?.stopping ? 'Stopping…' : runStatusText(state, run?.ms);
+      // The status line comes and goes, and the prompt below moves with it.
+      layoutSide(cell);
     }
 
     /** Run one cell the way JupyterLab's own Run command does, without moving on. */
@@ -660,20 +713,23 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     function updateRunBar(panel: NotebookPanel, cell: Cell): void {
-      let bar = cell.node.querySelector<HTMLElement>(
-        ':scope > .jp-course-runbar'
+      let bar = cell.node.querySelector<HTMLElement>(RUNBAR_SELECTOR);
+      const kind = sideAction(
+        cell.model.type,
+        cell instanceof MarkdownCell ? cell.rendered : true,
+        showRunButton
       );
-      const wanted = showRunButton && cell.model.type === 'code';
-      cell.node.classList.toggle('jp-course-has-run', wanted);
-      if (!wanted) {
-        bar?.remove();
-        return;
+      if (bar && bar.dataset.kind !== kind) {
+        bar.remove();
+        bar = null;
       }
-      if (bar) {
+      if (!kind || bar) {
+        layoutSide(cell);
         return;
       }
       bar = document.createElement('div');
       bar.className = 'jp-course-runbar';
+      bar.dataset.kind = kind;
       const btn = document.createElement('button');
       btn.className = 'jp-course-run';
       btn.type = 'button';
@@ -685,12 +741,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
         );
       });
       btn.addEventListener('dblclick', ev => ev.stopPropagation());
-      const status = document.createElement('span');
-      status.className = 'jp-course-run-status';
-      status.setAttribute('role', 'status');
-      bar.append(btn, status);
-      cell.node.appendChild(bar);
+      bar.append(btn);
+      if (kind === 'run') {
+        const status = document.createElement('span');
+        status.className = 'jp-course-run-status';
+        status.setAttribute('role', 'status');
+        bar.append(status);
+      }
+      // First in the column, above the narration button.
+      sideOf(cell).prepend(bar);
       renderRunBar(cell);
+      layoutSide(cell);
     }
 
     /** Follow one cell's own run state, for accurate timing and for restarts. */
@@ -996,6 +1057,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       sections: ISection[] | null;
     }
     const strips = new Map<NotebookPanel, IStrip>();
+    /** Open notebooks whose strip the reader closed. Reopening brings it back. */
+    const hiddenStrips = new WeakSet<NotebookPanel>();
+
+    function hideProgress(panel: NotebookPanel): void {
+      hiddenStrips.add(panel);
+      renderProgress(panel);
+    }
 
     function isLessonPanel(panel: NotebookPanel): boolean {
       return isLesson(panel.content.model?.getMetadata(META_KEY));
@@ -1038,7 +1106,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         return;
       }
       let entry = strips.get(panel);
-      if (!showLessonProgress || !isLessonPanel(panel)) {
+      if (!showLessonProgress || hiddenStrips.has(panel) || !isLessonPanel(panel)) {
         if (entry) {
           cancelAnimationFrame(entry.frame);
           entry.widget.dispose();
@@ -1047,7 +1115,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         return;
       }
       if (!entry) {
-        const strip = new LessonProgress();
+        const strip = new LessonProgress(() => hideProgress(panel));
         const widget = new Widget({ node: strip.node });
         panel.contentHeader.addWidget(widget);
         entry = { strip, widget, frame: 0, sections: null };
@@ -1326,6 +1394,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
           model.setMetadata(META_KEY, meta);
         } else {
           model.deleteMetadata(META_KEY);
+        }
+      }
+    });
+
+    app.commands.addCommand('course-kit:show-progress', {
+      label: 'Lesson: Show Progress Strip',
+      caption: 'Bring back the lesson progress strip you closed on this notebook',
+      isVisible: () => {
+        const panel = targetNotebook();
+        return !!panel && hiddenStrips.has(panel) && isLessonPanel(panel);
+      },
+      execute: () => {
+        const panel = targetNotebook();
+        if (panel) {
+          hiddenStrips.delete(panel);
+          renderProgress(panel);
         }
       }
     });

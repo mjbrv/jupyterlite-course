@@ -165,3 +165,33 @@ test('runs a code cell from its Run button and reports the result', async ({
     /^Ran in [\d.]+ s$/
   );
 });
+
+test('puts the Run button beside the cell, left of the editor', async ({
+  page
+}) => {
+  await open(page, 'smoke.ipynb');
+  const cell = cells(page).nth(1);
+  const run = await cell.locator('.jp-course-run').boundingBox();
+  const editor = await cell.locator('.jp-InputArea-editor').boundingBox();
+  expect(run!.x + run!.width).toBeLessThanOrEqual(editor!.x);
+  // Level with the editor, not above it.
+  expect(run!.y).toBeGreaterThanOrEqual(editor!.y - 4);
+});
+
+test('renders markdown from its Render button, which then goes away', async ({
+  page
+}) => {
+  await open(page, 'smoke.ipynb');
+  const cell = cells(page).first();
+  const render = cell.locator('.jp-course-run');
+  // A rendered cell has nothing to render.
+  await expect(render).toHaveCount(0);
+
+  await cell.dblclick();
+  await expect(cell).not.toHaveClass(/jp-mod-rendered/);
+  await expect(render).toHaveText('Render');
+
+  await render.click();
+  await expect(cell).toHaveClass(/jp-mod-rendered/);
+  await expect(render).toHaveCount(0);
+});

@@ -11,12 +11,16 @@ A JupyterLab / JupyterLite extension for course notebooks:
 - **Lesson progress strip** along the top of notebooks marked as lessons, whether or not narration is
   used: the part you are reading (`4 of 8` and its `#` or `##` heading) and how far down the lesson you
   are. A notebook is a lesson only when its own metadata says so, `"course": {"lesson": true}`;
-  right-click a notebook → **Lesson: Mark This Notebook as a Lesson** to add or remove the marker
+  right-click a notebook → **Lesson: Mark This Notebook as a Lesson** to add or remove the marker.
+  Its **×** hides it on that open notebook; it comes back when the notebook is reopened, or from
+  right-click → **Lesson: Show Progress Strip**
 - **Opening a notebook leaves it unchanged**, even when it was saved with another kernel's name (another
   Python, or Pyodide in JupyterLite): the kernel details JupyterLab writes on first connecting are not
   counted as an edit. Choosing another kernel later still is
-- **Run button on every code cell**, with a plain status next to it (`Running…`, `Ran in 0.3 s`,
-  `Error`, `Stopped`); while a cell runs, the same button stops it
+- **Run button beside every code cell**, left of the editor, with a plain status under it (`Running…`,
+  `Ran in 0.3 s`, `Error`, `Stopped`); while a cell runs, the same button stops it. A markdown cell being
+  edited gets a **Render** button there instead, which goes away once the cell is rendered. The cell's
+  narration button sits under these
 - **Course theme** CSS classes (`course-hero`, `course-card`, `course-tip`, `course-note`,
   `course-warning`, `course-grid`, `course-objectives`, `course-badge`) usable in Markdown and `%%html` cells
 

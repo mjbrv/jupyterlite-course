@@ -148,3 +148,18 @@ test('shows lesson progress on a notebook marked as a lesson', async ({
   await toggleMarker();
   await expect(strip).toBeVisible();
 });
+
+test('closes the lesson progress strip and brings it back', async ({ page }) => {
+  await openLesson(page);
+  const strip = page.locator('.jp-course-progress');
+  await expect(strip).toBeVisible();
+
+  await strip.locator('.jp-course-progress-close').click();
+  await expect(strip).toHaveCount(0);
+
+  await cells(page).nth(1).click({ button: 'right' });
+  await page
+    .locator('.lm-Menu-item', { hasText: 'Lesson: Show Progress Strip' })
+    .click();
+  await expect(strip).toBeVisible();
+});
