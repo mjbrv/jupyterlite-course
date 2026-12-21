@@ -24,14 +24,44 @@ test('shows the brand instead of JupyterLab', async ({ page }) => {
   await expect(page).not.toHaveTitle(/JupyterLab/);
 });
 
-test('switches between the light and dark themes', async ({ page }) => {
+test('picks a Course Kit theme from the top-bar dropdown', async ({ page }) => {
   await open(page);
   const html = page.locator('html');
+  const button = page.getByRole('button', { name: 'Choose a theme' });
+  const menu = page.locator('.ck-theme-menu');
+  const pick = async (label: string) => {
+    await button.click();
+    await menu
+      .getByRole('menuitemcheckbox', { name: label, exact: true })
+      .click();
+  };
+
   await expect(html).toHaveAttribute('data-ck-theme', 'light');
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await button.click();
+  // Only the Course Kit themes, never the stock JupyterLab ones.
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([
+    'Light',
+    'Sepia',
+    'Sage',
+    'Dark'
+  ]);
+  // A second click on the button closes the menu instead of reopening it.
+  await button.click();
+  await expect(menu).toBeHidden();
+  await button.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  await pick('Sepia');
+  await expect(html).toHaveAttribute('data-ck-theme', 'light');
+  await expect(html).toHaveAttribute('data-ck-variant', 'sepia');
+  await pick('Dark');
   await expect(html).toHaveAttribute('data-ck-theme', 'dark');
-  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(html).not.toHaveAttribute('data-ck-variant', /.*/);
+  await pick('Light');
   await expect(html).toHaveAttribute('data-ck-theme', 'light');
+  await expect(html).not.toHaveAttribute('data-ck-variant', /.*/);
 });
 
 test('lists .env but not .git in the file browser', async ({ page }) => {
