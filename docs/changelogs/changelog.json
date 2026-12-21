@@ -35,6 +35,15 @@
                            "summary":  "markdown preview as tab",
                            "description":  "Show Markdown Preview is now in the right-click menu of markdown tabs and files in the file browser, and opens the preview as a new tab instead of a split.",
                            "file":  "docs/changelogs/2026-12-21/4. markdown-preview-as-tab-2026-12-21-1508.md"
+                       },
+                       {
+                           "counter":  5,
+                           "time":  "15:12",
+                           "branch":  "markdown-preview-tab",
+                           "commit":  "a63b5a7",
+                           "summary":  "markdown preview review fixes",
+                           "description":  "Fixes from code review: the file browser previews the right-clicked file in a multi-selection, the preview opens beside the clicked tab in split layouts, and the command palette entry opens a tab instead of a split.",
+                           "file":  "docs/changelogs/2026-12-21/5. markdown-preview-review-fixes-2026-12-21-1512.md"
                        }
                    ]
 }
