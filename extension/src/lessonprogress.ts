@@ -1,9 +1,14 @@
 /**
  * The lesson progress strip: a slim line along the top of a lesson that shows
  * which part the reader is in and how far down the lesson they are. It is there
- * whether or not narration is used. This file only draws it; index.ts decides
- * when it shows and what it says.
+ * whether or not narration is used. Its close button hides it. This file only
+ * draws it; index.ts decides when it shows and what it says.
  */
+
+const ICON_CLOSE =
+  '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">' +
+  '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 7l10 10M17 7L7 17"/>' +
+  '</svg>';
 
 /** Everything the strip shows at one moment. */
 export interface ILessonProgressView {
@@ -32,7 +37,8 @@ export class LessonProgress {
   private _percent: HTMLElement;
   private _drawn = false;
 
-  constructor() {
+  /** `onClose` runs when the reader presses the strip's close button. */
+  constructor(onClose: () => void) {
     const node = (this.node = document.createElement('div'));
     node.className = 'jp-course-progress';
 
@@ -60,7 +66,18 @@ export class LessonProgress {
     this._percent = document.createElement('span');
     this._percent.className = 'jp-course-progress-percent';
 
-    node.append(this._label, this._track, this._percent);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'jp-course-progress-close';
+    close.innerHTML = ICON_CLOSE;
+    close.title = 'Hide the progress strip on this notebook (it comes back when you reopen it)';
+    close.setAttribute('aria-label', 'Hide the lesson progress strip');
+    close.addEventListener('click', ev => {
+      ev.preventDefault();
+      onClose();
+    });
+
+    node.append(this._label, this._track, this._percent, close);
   }
 
   /** Whether update() has drawn anything yet. */

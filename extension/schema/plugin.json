@@ -6,7 +6,8 @@
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
       { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
       { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },
-      { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 }
+      { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 },
+      { "command": "course-kit:show-progress", "selector": ".jp-Notebook", "rank": 24 }
     ]
   },
   "properties": {
@@ -38,8 +39,8 @@
     },
     "cellRunButton": {
       "type": "boolean",
-      "title": "Run button on code cells",
-      "description": "Show a Run button and a short status (for example \"Ran in 0.3 s\") above every code cell.",
+      "title": "Run and Render buttons beside cells",
+      "description": "Show a Run button and a short status (for example \"Ran in 0.3 s\") beside every code cell, and a Render button beside markdown cells while they are being edited.",
       "default": true
     }
   },
