@@ -672,8 +672,12 @@
   padding: 28px 32px;
   border-radius: var(--course-radius);
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
-  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.25);
+  /* The Sepia and Sage themes set their own (see style/theme.css). */
+  background: var(
+    --course-hero-background,
+    linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%)
+  );
+  box-shadow: 0 8px 24px var(--course-hero-shadow, rgba(79, 70, 229, 0.25));
 }
 
 .course-hero h1,

@@ -61,7 +61,13 @@ import { LessonProgress } from './lessonprogress';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
-import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
+import {
+  DARK_THEME,
+  LIGHT_THEME,
+  LIGHT_VARIANTS,
+  isCourseKitLight,
+  oppositeTheme
+} from './themenames';
 import { brandTitle } from './title';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
@@ -1574,40 +1580,56 @@ const ICON_MOON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>';
 
 /**
- * Themes: "Course Kit Light" and "Course Kit Dark".
+ * Themes: "Course Kit Light", "Course Kit Dark", and two reading variants of
+ * Light: "Course Kit Sepia" (warm paper) and "Course Kit Sage" (soft green).
  *
  * Each one loads the matching stock JupyterLab theme and then marks the page with
- * `data-ck-theme="light|dark"`. The rules in style/theme.css and style/chrome.css
- * are scoped to that attribute, so they restyle JupyterLab only while a Course Kit
- * theme is active. Picking a stock theme in Settings → Theme brings the stock look
- * back. New JupyterLab variables keep their stock values until overridden here.
+ * `data-ck-theme="light|dark"`; Sepia and Sage also set `data-ck-variant`. The
+ * rules in style/theme.css and style/chrome.css are scoped to that attribute, so
+ * they restyle JupyterLab only while a Course Kit theme is active. Picking a
+ * stock theme in Settings → Theme brings the stock look back. New JupyterLab
+ * variables keep their stock values until overridden here.
  */
 const themes: JupyterFrontEndPlugin<void> = {
   id: 'jupyterlab-course-kit:themes',
-  description: 'Adds the Course Kit light and dark themes.',
+  description: 'Adds the Course Kit light, dark, sepia and sage themes.',
   autoStart: true,
   requires: [IThemeManager],
   activate: (_app: JupyterFrontEnd, manager: IThemeManager) => {
     const brand = PageConfig.getOption('courseKitBrandName') || 'Course Kit';
-    const register = (name: string, mode: 'light' | 'dark'): void => {
+    const root = document.documentElement;
+    const register = (
+      name: string,
+      mode: 'light' | 'dark',
+      label: string,
+      variant: string | null = null
+    ): void => {
       manager.register({
         name,
-        displayName: `${brand} ${mode === 'light' ? 'Light' : 'Dark'}`,
+        displayName: `${brand} ${label}`,
         isLight: mode === 'light',
         themeScrollbars: mode === 'dark',
         load: async () => {
           await manager.loadCSS(
             `@jupyterlab/theme-${mode}-extension/index.css`
           );
-          document.documentElement.dataset.ckTheme = mode;
+          root.dataset.ckTheme = mode;
+          if (variant) {
+            root.dataset.ckVariant = variant;
+          } else {
+            delete root.dataset.ckVariant;
+          }
         },
         unload: async () => {
-          delete document.documentElement.dataset.ckTheme;
+          delete root.dataset.ckTheme;
+          delete root.dataset.ckVariant;
         }
       });
     };
-    register(LIGHT_THEME, 'light');
-    register(DARK_THEME, 'dark');
+    for (const v of LIGHT_VARIANTS) {
+      register(v.name, 'light', v.label, v.variant);
+    }
+    register(DARK_THEME, 'dark', 'Dark');
   }
 };
 
@@ -1675,7 +1697,24 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
     const isDark = () =>
       !!themes.theme && !themes.isLight(themes.theme);
 
+    // The light-family theme to come back to from dark: Light, Sepia or Sage.
+    const LAST_LIGHT_KEY = 'course-kit:last-light-theme';
+    let lastLight = LIGHT_THEME;
+    try {
+      lastLight = window.localStorage.getItem(LAST_LIGHT_KEY) || LIGHT_THEME;
+    } catch {
+      // Storage can be off; Light is a fine default.
+    }
+
     const render = () => {
+      if (themes.theme && isCourseKitLight(themes.theme)) {
+        lastLight = themes.theme;
+        try {
+          window.localStorage.setItem(LAST_LIGHT_KEY, lastLight);
+        } catch {
+          // Not remembered across reloads, but still within this page.
+        }
+      }
       const dark = isDark();
       // Show what a click will switch to.
       btn.innerHTML = dark ? ICON_SUN : ICON_MOON;
@@ -1684,7 +1723,7 @@ const themeToggle: JupyterFrontEndPlugin<void> = {
     };
 
     btn.addEventListener('click', async () => {
-      const target = oppositeTheme(themes.theme, isDark());
+      const target = oppositeTheme(themes.theme, isDark(), lastLight);
       // With "Synchronize with system" on, JupyterLab ignores the chosen theme and
       // follows the OS, so a manual switch must turn that mode off first.
       const ADAPTIVE = 'apputils:adaptive-theme';
