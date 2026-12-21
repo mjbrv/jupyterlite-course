@@ -30,6 +30,7 @@ export class LessonProgress {
   private _track: HTMLElement;
   private _fill: HTMLElement;
   private _percent: HTMLElement;
+  private _drawn = false;
 
   constructor() {
     const node = (this.node = document.createElement('div'));
@@ -62,7 +63,13 @@ export class LessonProgress {
     node.append(this._label, this._track, this._percent);
   }
 
+  /** Whether update() has drawn anything yet. */
+  get drawn(): boolean {
+    return this._drawn;
+  }
+
   update(view: ILessonProgressView): void {
+    this._drawn = true;
     setText(this._step, view.step);
     this._step.hidden = !view.step;
     setText(this._title, view.title);

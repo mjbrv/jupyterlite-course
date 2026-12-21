@@ -123,13 +123,50 @@ export interface ISection {
   title: string;
 }
 
-/** The text of a cell's first level-1 or level-2 heading, Markdown or HTML. */
+/**
+ * The text of a cell's first level-1 or level-2 heading: Markdown (# / ## or an
+ * underlined "Title / =====") or HTML (<h1> / <h2>). Lines inside ``` or ~~~
+ * code blocks are not headings, even when they start with #.
+ */
 function topHeading(source: string): string | null {
-  const html = /<h([12])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(source);
-  const md = /^\s{0,3}#{1,2}\s+(.+?)\s*#*\s*$/m.exec(source);
-  // Whichever comes first in the cell.
-  const pick =
-    html && (!md || html.index < md.index) ? html[2] : md ? md[1] : null;
+  const lines = source.split(/\r?\n/);
+  let fence: string | null = null;
+  const prose = lines.map(line => {
+    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length) {
+        fence = null;
+      }
+      return '';
+    }
+    if (mark) {
+      fence = mark;
+      return '';
+    }
+    return line;
+  });
+
+  // The first Markdown heading, with its offset in the cell.
+  let md: { at: number; text: string } | null = null;
+  let at = 0;
+  for (let i = 0; i < prose.length && !md; i++) {
+    const line = prose[i];
+    const atx = /^\s{0,3}#{1,2}[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
+    if (atx) {
+      md = { at, text: atx[1] };
+    } else if (
+      i + 1 < prose.length &&
+      line.trim() &&
+      !/^\s{0,3}([-*+>#]|\d+[.)])/.test(line) &&
+      /^\s{0,3}(=+|-+)[ \t]*$/.test(prose[i + 1])
+    ) {
+      md = { at, text: line.trim() };
+    }
+    at += line.length + 1;
+  }
+
+  const html = /<h([12])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(prose.join('\n'));
+  const pick = html && (!md || html.index < md.at) ? html[2] : md?.text;
   const text = pick ? toSpeakableText(pick) : '';
   return text || null;
 }
@@ -153,13 +190,10 @@ export function lessonSections(
 
 /**
  * Which section a cell belongs to: the last one starting at or before it.
- * Cells above the first heading belong to the first section; -1 if there are none.
+ * -1 for cells above the first heading, or when there are no sections.
  */
 export function sectionAt(sections: ReadonlyArray<ISection>, cellIndex: number): number {
-  if (sections.length === 0) {
-    return -1;
-  }
-  let found = 0;
+  let found = -1;
   sections.forEach((section, i) => {
     if (section.index <= cellIndex) {
       found = i;

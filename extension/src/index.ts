@@ -41,6 +41,7 @@ import { BoxLayout, Widget } from '@lumino/widgets';
 
 import {
   formatClock,
+  ISection,
   isLesson,
   lessonFraction,
   lessonSections,
@@ -987,26 +988,48 @@ const plugin: JupyterFrontEndPlugin<void> = {
     // Narration has nothing to do with it: a lesson without any still gets it,
     // and a notebook with narration but no marker does not.
 
-    const strips = new Map<
-      NotebookPanel,
-      { strip: LessonProgress; widget: Widget; frame: number }
-    >();
+    interface IStrip {
+      strip: LessonProgress;
+      widget: Widget;
+      frame: number;
+      /** The lesson's parts; null once the notebook's content has changed. */
+      sections: ISection[] | null;
+    }
+    const strips = new Map<NotebookPanel, IStrip>();
 
     function isLessonPanel(panel: NotebookPanel): boolean {
       return isLesson(panel.content.model?.getMetadata(META_KEY));
     }
 
-    /** The first cell whose bottom is below the top of the view. */
+    /**
+     * The first cell whose bottom is below the top of the view. Cells are in
+     * page order, so a binary search finds it; a cell that is not on the page
+     * (windowed out) has no size, and then every cell is checked in turn.
+     */
     function topCellIndex(panel: NotebookPanel): number {
-      const top = panel.content.outerNode.getBoundingClientRect().top;
+      const top = panel.content.outerNode.getBoundingClientRect().top + 24;
       const cells = panel.content.widgets;
-      for (let i = 0; i < cells.length; i++) {
-        const rect = cells[i].node.getBoundingClientRect();
-        if (rect.height > 0 && rect.bottom > top + 24) {
-          return i;
+      let lo = 0;
+      let hi = cells.length - 1;
+      let found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const rect = cells[mid].node.getBoundingClientRect();
+        if (rect.height === 0) {
+          found = cells.findIndex(cell => {
+            const r = cell.node.getBoundingClientRect();
+            return r.height > 0 && r.bottom > top;
+          });
+          break;
+        }
+        if (rect.bottom > top) {
+          found = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
         }
       }
-      return Math.max(0, panel.content.activeCellIndex);
+      return found >= 0 ? found : Math.max(0, panel.content.activeCellIndex);
     }
 
     /** Show, update or remove the strip on one notebook. */
@@ -1027,39 +1050,53 @@ const plugin: JupyterFrontEndPlugin<void> = {
         const strip = new LessonProgress();
         const widget = new Widget({ node: strip.node });
         panel.contentHeader.addWidget(widget);
-        entry = { strip, widget, frame: 0 };
+        entry = { strip, widget, frame: 0, sections: null };
         strips.set(panel, entry);
       }
       const outer = panel.content.outerNode;
-      const fraction = scrollFraction(
-        outer.scrollTop,
-        outer.scrollHeight,
-        outer.clientHeight
-      );
-      const sections = lessonSections(
+      // Hidden (a background tab) or not laid out yet: nothing to measure, and a
+      // reading now would say "100%". The resize observer calls again once it is.
+      const measurable =
+        panel.isVisible &&
+        outer.clientHeight > 0 &&
+        panel.content.viewportNode.offsetHeight > 0;
+      if (!measurable && entry.strip.drawn) {
+        return;
+      }
+      const sections = (entry.sections ??= lessonSections(
         panel.content.widgets.map(cell => ({
           type: cell.model.type,
           source: cell.model.sharedModel.getSource()
         }))
-      );
+      ));
+      const fraction = measurable
+        ? scrollFraction(outer.scrollTop, outer.scrollHeight, outer.clientHeight)
+        : 0;
       // At the very end the last part is in view even if an earlier one is at the top.
-      const at =
-        fraction >= 0.999 && outer.scrollHeight > outer.clientHeight + 1
+      const at = !measurable
+        ? -1
+        : fraction >= 0.999 && outer.scrollHeight > outer.clientHeight + 1
           ? sections.length - 1
           : sectionAt(sections, topCellIndex(panel));
       entry.strip.update({
         step: at >= 0 ? stepLabel(at, sections.length) : '',
-        title: at >= 0 ? sections[at].title : PathExt.basename(panel.context.path, '.ipynb'),
+        title:
+          at >= 0
+            ? sections[at].title
+            : PathExt.basename(panel.context.path, '.ipynb'),
         fraction
       });
     }
 
     /** Redraw on the next frame, at most once per frame. */
-    function scheduleProgress(panel: NotebookPanel): void {
+    function scheduleProgress(panel: NotebookPanel, contentChanged = false): void {
       const entry = strips.get(panel);
       if (!entry) {
         renderProgress(panel);
         return;
+      }
+      if (contentChanged) {
+        entry.sections = null;
       }
       if (!entry.frame) {
         entry.frame = requestAnimationFrame(() => {
@@ -1069,17 +1106,18 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     }
 
-    /** Follow scrolling, growing outputs and the lesson marker of one notebook. */
+    /** Follow scrolling, growing outputs, edits and the lesson marker of one notebook. */
     function watchProgress(panel: NotebookPanel): void {
       const update = () => scheduleProgress(panel);
+      // Any edit (a heading renamed, a cell added) can change the parts.
+      const edited = () => scheduleProgress(panel, true);
       panel.content.outerNode.addEventListener('scroll', update, { passive: true });
       const resize = new ResizeObserver(update);
       resize.observe(panel.content.outerNode);
       resize.observe(panel.content.viewportNode);
       const watchModel = () => {
-        panel.content.model?.metadataChanged.connect(update);
-        panel.content.model?.cells.changed.connect(update);
-        update();
+        panel.content.model?.contentChanged.connect(edited);
+        edited();
       };
       panel.context.ready.then(watchModel);
       panel.content.modelChanged.connect(watchModel);
@@ -1091,6 +1129,43 @@ const plugin: JupyterFrontEndPlugin<void> = {
         }
         strips.delete(panel);
       });
+    }
+
+    // ----- Opening a notebook leaves it unchanged -----
+    // When the kernel first connects, JupyterLab writes that kernel's name and
+    // language into the notebook's metadata. If the lesson was saved with another
+    // kernel's name (another Python here, or Pyodide in JupyterLite), that write
+    // would mark a notebook the student has not touched as changed. Only that
+    // first write is forgiven, and only on a notebook that was unchanged before
+    // it: picking another kernel later is still a change to save.
+    function keepCleanOnFirstKernel(panel: NotebookPanel): void {
+      const pending = new Set(['kernelspec', 'language_info']);
+      const watch = () => {
+        const model = panel.content.model;
+        if (!model) {
+          return;
+        }
+        const onMeta = (_: unknown, change: { key: string }) => {
+          if (!pending.delete(change.key)) {
+            return;
+          }
+          if (pending.size === 0) {
+            model.metadataChanged.disconnect(onMeta);
+          }
+          // The signal fires before the change marks the notebook as changed.
+          if (!model.dirty) {
+            queueMicrotask(() => {
+              if (!model.isDisposed) {
+                model.dirty = false;
+              }
+            });
+          }
+        };
+        model.metadataChanged.connect(onMeta);
+        // Long enough for a slow kernel to start; after that, writes are real changes.
+        window.setTimeout(() => model.metadataChanged.disconnect(onMeta), 120_000);
+      };
+      panel.context.ready.then(watch);
     }
 
     /**
@@ -1138,6 +1213,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       addLessonButton(panel);
       watchKernel(panel);
       watchProgress(panel);
+      keepCleanOnFirstKernel(panel);
       const refresh = () =>
         setTimeout(() => {
           decorate(panel);
@@ -1212,14 +1288,29 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     });
 
+    /**
+     * The notebook a command is about: the one right-clicked when it comes from
+     * the context menu (in a split view that need not be the current one),
+     * otherwise the current notebook.
+     */
+    const targetNotebook = (): NotebookPanel | null => {
+      const node = app.contextMenuHitTest(n =>
+        n.classList.contains('jp-NotebookPanel')
+      );
+      const hit = node ? tracker.find(panel => panel.node === node) : undefined;
+      return hit ?? tracker.currentWidget;
+    };
+
     app.commands.addCommand('course-kit:toggle-lesson', {
       label: 'Lesson: Mark This Notebook as a Lesson',
       caption: 'Show the lesson progress strip on this notebook, for everyone who opens it',
-      isEnabled: () => !!tracker.currentWidget?.content.model,
-      isToggled: () =>
-        !!tracker.currentWidget && isLessonPanel(tracker.currentWidget),
+      isEnabled: () => !!targetNotebook()?.content.model,
+      isToggled: () => {
+        const panel = targetNotebook();
+        return !!panel && isLessonPanel(panel);
+      },
       execute: () => {
-        const model = tracker.currentWidget?.content.model;
+        const model = targetNotebook()?.content.model;
         if (!model) {
           return;
         }

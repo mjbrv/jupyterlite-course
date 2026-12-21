@@ -127,6 +127,15 @@ test('shows lesson progress on a notebook marked as a lesson', async ({
     /^\d+$/
   );
 
+  // Renaming the heading shows straight away, without scrolling.
+  await cells(page).nth(0).dblclick();
+  await cells(page).nth(0).locator('.cm-content').press('Control+a');
+  await page.keyboard.type('# Hello there');
+  await expect(strip.locator('.jp-course-progress-title')).toHaveText(
+    'Hello there'
+  );
+  await page.keyboard.press('Escape');
+
   // Taking the marker away removes the strip; putting it back brings it back.
   const toggleMarker = async () => {
     await cells(page).nth(1).click({ button: 'right' });

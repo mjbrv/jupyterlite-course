@@ -176,6 +176,36 @@ describe('lessonSections', () => {
     ]);
   });
 
+  it('skips # lines inside code blocks', () => {
+    expect(
+      lessonSections([
+        md('Install first:\n\n```bash\n# install the tools\npip install x\n```'),
+        md('~~~\n## not this\n~~~\n\n## Real part'),
+        md('````\n```\n# still code\n```\n````')
+      ])
+    ).toEqual([{ index: 1, title: 'Real part' }]);
+  });
+
+  it('reads underlined headings but not lists or rules', () => {
+    expect(
+      lessonSections([
+        md('Big title\n========='),
+        md('Smaller title\n---\nText'),
+        md('- a list item\n---'),
+        md('Text\n\n---\n\nmore')
+      ])
+    ).toEqual([
+      { index: 0, title: 'Big title' },
+      { index: 1, title: 'Smaller title' }
+    ]);
+  });
+
+  it('accepts Windows line endings', () => {
+    expect(lessonSections([md('## Part one\r\n\r\ntext')])).toEqual([
+      { index: 0, title: 'Part one' }
+    ]);
+  });
+
   it('finds nothing in a notebook without headings', () => {
     expect(lessonSections([md('text'), code('x = 1')])).toEqual([]);
   });
@@ -194,8 +224,9 @@ describe('sectionAt', () => {
     expect(sectionAt(sections, 99)).toBe(1);
   });
 
-  it('puts cells above the first heading in the first section', () => {
-    expect(sectionAt(sections, 0)).toBe(0);
+  it('puts cells above the first heading in no section', () => {
+    expect(sectionAt(sections, 0)).toBe(-1);
+    expect(sectionAt(sections, 1)).toBe(-1);
   });
 
   it('is -1 with no sections', () => {

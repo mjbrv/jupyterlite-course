@@ -48,20 +48,50 @@ test('opens the first lesson with its narration controls', async ({ page }) => {
   await expect(page.locator('.jp-course-lesson-btn')).toHaveText('Play lesson');
 });
 
-test('opens a lesson without marking it as changed', async ({ page }) => {
-  await open(page, 'lesson-01-html-and-css.ipynb');
-  // JupyterLab rewrites the notebook's kernel details once the kernel is up, so
-  // check after that: a lesson saved from another Python must not show the dot.
+/**
+ * Open a notebook, let its kernel connect, and check for a few seconds that its
+ * tab never shows the unsaved-changes dot. JupyterLab writes the kernel's name
+ * and language into the notebook once the kernel is up, so the check runs after
+ * that and keeps watching instead of looking once.
+ */
+async function expectOpensUnchanged(page: Page, notebook: string): Promise<void> {
+  await open(page, notebook);
   await expect(page.locator('.jp-Toolbar-kernelName')).toHaveText(
     'Python 3 (ipykernel)',
     { timeout: 60_000 }
   );
-  await page.waitForTimeout(1000);
-  const tab = page.locator('.lm-TabBar-tab', {
-    hasText: 'lesson-01-html-and-css.ipynb'
-  });
+  await expect(
+    page.locator('.jp-Notebook-ExecutionIndicator[data-status="idle"]')
+  ).toBeVisible({ timeout: 60_000 });
+  const tab = page.locator('.lm-TabBar-tab', { hasText: notebook });
   await expect(tab).toHaveClass(/lm-mod-current/);
-  await expect(tab).not.toHaveClass(/jp-mod-dirty/);
+  for (let i = 0; i < 12; i++) {
+    await expect(tab).not.toHaveClass(/jp-mod-dirty/, { timeout: 1 });
+    await page.waitForTimeout(250);
+  }
+}
+
+test('opens a lesson without marking it as changed', async ({ page }) => {
+  await expectOpensUnchanged(page, 'lesson-01-html-and-css.ipynb');
+});
+
+test('opens a notebook saved with another kernel name unchanged', async ({
+  page
+}) => {
+  // Like a lesson saved from another Python, or opened in JupyterLite.
+  await expectOpensUnchanged(page, 'other-kernel.ipynb');
+});
+
+test('still marks a notebook as changed after an edit', async ({ page }) => {
+  await open(page, 'other-kernel.ipynb');
+  await expect(page.locator('.jp-Toolbar-kernelName')).toHaveText(
+    'Python 3 (ipykernel)',
+    { timeout: 60_000 }
+  );
+  const tab = page.locator('.lm-TabBar-tab', { hasText: 'other-kernel.ipynb' });
+  await cells(page).nth(1).locator('.cm-content').click();
+  await page.keyboard.type('# edited');
+  await expect(tab).toHaveClass(/jp-mod-dirty/);
 });
 
 test('plays and stops a cell narration', async ({ page }) => {

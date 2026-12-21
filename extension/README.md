@@ -12,6 +12,9 @@ A JupyterLab / JupyterLite extension for course notebooks:
   used: the part you are reading (`4 of 8` and its `#` or `##` heading) and how far down the lesson you
   are. A notebook is a lesson only when its own metadata says so, `"course": {"lesson": true}`;
   right-click a notebook → **Lesson: Mark This Notebook as a Lesson** to add or remove the marker
+- **Opening a notebook leaves it unchanged**, even when it was saved with another kernel's name (another
+  Python, or Pyodide in JupyterLite): the kernel details JupyterLab writes on first connecting are not
+  counted as an edit. Choosing another kernel later still is
 - **Run button on every code cell**, with a plain status next to it (`Running…`, `Ran in 0.3 s`,
   `Error`, `Stopped`); while a cell runs, the same button stops it
 - **Course theme** CSS classes (`course-hero`, `course-card`, `course-tip`, `course-note`,
