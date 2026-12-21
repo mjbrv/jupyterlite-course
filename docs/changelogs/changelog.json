@@ -1,0 +1,13 @@
+{
+    "2026-12-21":  [
+                       {
+                           "counter":  1,
+                           "time":  "00:19",
+                           "branch":  "sepia-sage-themes-clean",
+                           "commit":  "4ec8444",
+                           "summary":  "sepia and sage themes",
+                           "description":  "Adds Sepia (warm paper) and Sage (soft green) reading themes beside Light and Dark; the sun / moon button returns from dark to the light-family theme used last.",
+                           "file":  "docs/changelogs/2026-12-21/1. sepia-and-sage-themes-2026-12-21-0019.md"
+                       }
+                   ]
+}
