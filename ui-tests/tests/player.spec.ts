@@ -149,6 +149,19 @@ test('shows lesson progress on a notebook marked as a lesson', async ({
   await expect(strip).toBeVisible();
 });
 
+test('keeps the heading collapse caret clear of the narration button', async ({
+  page
+}) => {
+  await openLesson(page);
+  const cell = cells(page).first();
+  await cell.hover();
+  const caret = cell.locator('.jp-collapseHeadingButton');
+  await expect(caret).toBeVisible();
+  const play = await cell.locator('.jp-course-play').boundingBox();
+  const box = await caret.boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(play!.y + play!.height);
+});
+
 test('closes the lesson progress strip and brings it back', async ({ page }) => {
   await openLesson(page);
   const strip = page.locator('.jp-course-progress');

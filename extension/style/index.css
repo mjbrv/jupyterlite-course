@@ -23,6 +23,12 @@
   padding-top: var(--course-side-height, 0);
 }
 
+/* JupyterLab's caret for collapsing a heading sits at the top of the prompt,
+   where the column is; it moves down under the column instead. */
+.jp-Cell.jp-course-has-side .jp-collapseHeadingButton {
+  top: var(--course-side-height, 0);
+}
+
 /* A rendered markdown cell has no prompt; keep the column inside the cell. */
 .jp-Cell.jp-course-has-side .jp-InputArea {
   min-height: var(--course-side-height, 0);
@@ -482,8 +488,12 @@
   text-overflow: ellipsis;
 }
 
+/* Collapsed but still rendered: a live region that is display:none when its
+   first words arrive is often not read out by screen readers. The negative
+   margin cancels the column's gap above it. */
 .jp-course-run-status:empty {
-  display: none;
+  height: 0;
+  margin-top: -4px;
 }
 
 .jp-course-runbar[data-state='done'] .jp-course-run-status::before {
