@@ -48,6 +48,22 @@ test('opens the first lesson with its narration controls', async ({ page }) => {
   await expect(page.locator('.jp-course-lesson-btn')).toHaveText('Play lesson');
 });
 
+test('opens a lesson without marking it as changed', async ({ page }) => {
+  await open(page, 'lesson-01-html-and-css.ipynb');
+  // JupyterLab rewrites the notebook's kernel details once the kernel is up, so
+  // check after that: a lesson saved from another Python must not show the dot.
+  await expect(page.locator('.jp-Toolbar-kernelName')).toHaveText(
+    'Python 3 (ipykernel)',
+    { timeout: 60_000 }
+  );
+  await page.waitForTimeout(1000);
+  const tab = page.locator('.lm-TabBar-tab', {
+    hasText: 'lesson-01-html-and-css.ipynb'
+  });
+  await expect(tab).toHaveClass(/lm-mod-current/);
+  await expect(tab).not.toHaveClass(/jp-mod-dirty/);
+});
+
 test('plays and stops a cell narration', async ({ page }) => {
   await open(page, 'smoke.ipynb');
   const cell = cells(page).first();

@@ -7,8 +7,13 @@
  *     "course": { "narration": "Text to read..." }  -> reads the text aloud with the browser's voice
  *     "course": { "narration": true }               -> reads the cell's own text aloud
  * - A "Play lesson" button in the notebook toolbar narrates every cell in order.
+ * - A player bar docked under the lesson while narration is in use: previous,
+ *   play / pause, next, the current step, progress and speed.
  * - Right-click a cell to attach / change / remove narration (for course authors).
  * - A "Run" button above every code cell, with a plain status ("Ran in 0.3 s").
+ * - A lesson progress strip along the top of notebooks marked as lessons with
+ *     "metadata": { "course": { "lesson": true } }
+ *   showing the current part (from # and ## headings) and how far down the reader is.
  */
 import {
   JupyterFrontEnd,
@@ -32,9 +37,24 @@ import {
   runningIcon,
   tocIcon
 } from '@jupyterlab/ui-components';
-import { Widget } from '@lumino/widgets';
+import { BoxLayout, Widget } from '@lumino/widgets';
 
+import {
+  formatClock,
+  isLesson,
+  lessonFraction,
+  lessonSections,
+  nextSpeed,
+  previousStep,
+  scrollFraction,
+  sectionAt,
+  speedLabel,
+  stepLabel,
+  stepTitle
+} from './lesson';
+import { LessonProgress } from './lessonprogress';
 import { splitIntoChunks, toSpeakableText } from './narration';
+import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
 import { DARK_THEME, LIGHT_THEME, oppositeTheme } from './themenames';
 import { brandTitle } from './title';
@@ -87,41 +107,98 @@ function pickVoice(lang: string): SpeechSynthesisVoice | null {
   );
 }
 
+type PlayState = 'playing' | 'paused' | 'stopped';
+
 /**
  * One player for the whole app: starting narration on one cell stops any other.
+ * It plays one cell at a time; moving through a lesson is decided by its caller.
  */
 class Player {
-  rate = 1;
   lang = 'en-US';
 
+  private _rate = 1;
   private _audio: HTMLAudioElement | null = null;
+  /** The audio file's name, for error messages. */
+  private _label = '';
+  /** Read-aloud text, in sentence-sized pieces, and the piece being spoken. */
+  private _chunks: string[] | null = null;
+  private _chunk = 0;
   private _cell: Cell | null = null;
+  private _paused = false;
+  /** Changes on every play() and stop(), so late callbacks can tell they are stale. */
   private _token = 0;
+  /** Changes whenever speech is started or cut off, for the same reason. */
+  private _voice = 0;
   private _resolve: ((completed: boolean) => void) | null = null;
 
-  constructor(private _onChange: (cell: Cell, playing: boolean) => void) {}
+  constructor(
+    private _onChange: (cell: Cell, state: PlayState) => void,
+    private _onProgress: () => void
+  ) {}
 
+  /** The cell whose narration is loaded, whether playing or paused. */
   get current(): Cell | null {
     return this._cell;
   }
 
-  /** Play narration for a cell. Resolves true if it finished, false if stopped. */
+  get playing(): boolean {
+    return !!this._cell && !this._paused;
+  }
+
+  get rate(): number {
+    return this._rate;
+  }
+
+  /** Narration speed, for audio files and read-aloud alike. */
+  set rate(value: number) {
+    if (value === this._rate) {
+      return;
+    }
+    this._rate = value;
+    if (this._audio) {
+      this._audio.playbackRate = value;
+    }
+    if (this._chunks && this.playing) {
+      // A sentence keeps the speed it started with, so start it again.
+      this._hush();
+      this._speak(this._chunk, this._token);
+    }
+  }
+
+  /** How much of the current cell has been heard. */
+  get progress(): { fraction: number; elapsed?: number; duration?: number } {
+    const audio = this._audio;
+    if (audio) {
+      const duration = audio.duration;
+      if (Number.isFinite(duration) && duration > 0) {
+        return {
+          fraction: audio.currentTime / duration,
+          elapsed: audio.currentTime,
+          duration
+        };
+      }
+      return { fraction: 0 };
+    }
+    if (this._chunks && this._chunks.length) {
+      return { fraction: this._chunk / this._chunks.length };
+    }
+    return { fraction: 0 };
+  }
+
+  /** True once the listener is properly into the cell, not just at its start. */
+  get heardSome(): boolean {
+    return this._audio ? this._audio.currentTime > 3 : this._chunk > 0;
+  }
+
+  /** Play narration for a cell from its start. Resolves true if it finished, false if stopped. */
   play(cell: Cell, getSource: () => Promise<ISource>): Promise<boolean> {
     this.stop();
     const token = ++this._token;
     this._cell = cell;
-    this._onChange(cell, true);
+    this._onChange(cell, 'playing');
 
     return new Promise<boolean>(resolve => {
       this._resolve = resolve;
-      const fail = (message: string) => {
-        if (token !== this._token) {
-          return;
-        }
-        Notification.error(message, { autoClose: 6000 });
-        this.stop();
-      };
-
       getSource()
         .then(source => {
           if (token !== this._token) {
@@ -130,82 +207,159 @@ class Player {
           if (source.url) {
             const audio = new Audio(source.url);
             this._audio = audio;
+            audio.playbackRate = this._rate;
             audio.onended = () => {
               if (token === this._token) {
                 this._finish(true);
               }
             };
             audio.onerror = () =>
-              fail(`Could not play the audio file "${source.label}".`);
-            audio.play().catch((err: Error) => {
-              if (err && err.name === 'AbortError') {
-                return;
+              this._fail(token, `Could not play the audio file "${source.label}".`);
+            audio.ontimeupdate = audio.ondurationchange = () => {
+              if (token === this._token) {
+                this._onProgress();
               }
-              fail(
-                `Could not play "${source.label}": ${err?.message ?? err}`
-              );
-            });
+            };
+            this._label = source.label;
+            if (!this._paused) {
+              this._startAudio(token);
+            }
           } else if (source.text) {
             if (!('speechSynthesis' in window)) {
-              fail('This browser does not support read-aloud narration.');
+              this._fail(token, 'This browser does not support read-aloud narration.');
               return;
             }
-            const chunks = splitIntoChunks(source.text);
-            const synth = window.speechSynthesis;
-            synth.cancel();
-            const speak = (i: number) => {
-              if (token !== this._token) {
-                return;
-              }
-              if (i >= chunks.length) {
-                this._finish(true);
-                return;
-              }
-              const u = new SpeechSynthesisUtterance(chunks[i]);
-              u.rate = this.rate;
-              u.lang = this.lang;
-              const voice = pickVoice(this.lang);
-              if (voice) {
-                u.voice = voice;
-              }
-              u.onend = () => speak(i + 1);
-              u.onerror = (e: SpeechSynthesisErrorEvent) => {
-                if (e.error === 'interrupted' || e.error === 'canceled') {
-                  return;
-                }
-                fail(`Read-aloud failed: ${e.error}`);
-              };
-              synth.speak(u);
-            };
-            speak(0);
+            this._chunks = splitIntoChunks(source.text);
+            this._chunk = 0;
+            window.speechSynthesis.cancel();
+            if (!this._paused) {
+              this._speak(0, token);
+            }
           } else {
             this._finish(true);
           }
         })
-        .catch((err: Error) => fail(err?.message ?? String(err)));
+        .catch((err: Error) => this._fail(token, err?.message ?? String(err)));
     });
+  }
+
+  /** Hold the narration where it is. Read-aloud resumes from the current sentence. */
+  pause(): void {
+    const cell = this._cell;
+    if (!cell || this._paused) {
+      return;
+    }
+    this._paused = true;
+    this._audio?.pause();
+    if (this._chunks) {
+      this._hush();
+    }
+    this._onChange(cell, 'paused');
+  }
+
+  resume(): void {
+    const cell = this._cell;
+    if (!cell || !this._paused) {
+      return;
+    }
+    this._paused = false;
+    if (this._audio) {
+      this._startAudio(this._token);
+    } else if (this._chunks) {
+      this._speak(this._chunk, this._token);
+    }
+    this._onChange(cell, 'playing');
   }
 
   stop(): void {
     this._finish(false);
   }
 
+  private _startAudio(token: number): void {
+    this._audio?.play().catch((err: Error) => {
+      if (err && err.name === 'AbortError') {
+        return;
+      }
+      this._fail(token, `Could not play "${this._label}": ${err?.message ?? err}`);
+    });
+  }
+
+  /** Cut off the sentence being spoken, without ending the narration. */
+  private _hush(): void {
+    this._voice++;
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  /** Speak piece `i` of the text, then the ones after it. */
+  private _speak(i: number, token: number): void {
+    const chunks = this._chunks;
+    if (!chunks || token !== this._token) {
+      return;
+    }
+    if (i >= chunks.length) {
+      this._finish(true);
+      return;
+    }
+    const voiceId = ++this._voice;
+    this._chunk = i;
+    this._onProgress();
+    const u = new SpeechSynthesisUtterance(chunks[i]);
+    u.rate = this._rate;
+    u.lang = this.lang;
+    const voice = pickVoice(this.lang);
+    if (voice) {
+      u.voice = voice;
+    }
+    u.onend = () => {
+      if (voiceId === this._voice) {
+        this._speak(i + 1, token);
+      }
+    };
+    u.onerror = (e: SpeechSynthesisErrorEvent) => {
+      if (
+        voiceId !== this._voice ||
+        e.error === 'interrupted' ||
+        e.error === 'canceled'
+      ) {
+        return;
+      }
+      this._fail(token, `Read-aloud failed: ${e.error}`);
+    };
+    window.speechSynthesis.speak(u);
+  }
+
+  private _fail(token: number, message: string): void {
+    if (token !== this._token) {
+      return;
+    }
+    Notification.error(message, { autoClose: 6000 });
+    this.stop();
+  }
+
   private _finish(completed: boolean): void {
     this._token++;
+    this._voice++;
     if (this._audio) {
       const audio = this._audio;
       this._audio = null;
       audio.onended = null;
       audio.onerror = null;
+      audio.ontimeupdate = null;
+      audio.ondurationchange = null;
       audio.pause();
     }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    this._chunks = null;
+    this._chunk = 0;
+    this._paused = false;
     const cell = this._cell;
     this._cell = null;
     if (cell) {
-      this._onChange(cell, false);
+      this._onChange(cell, 'stopped');
     }
     const resolve = this._resolve;
     this._resolve = null;
@@ -240,22 +394,57 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const runs = new WeakMap<Cell, IRun>();
     let showRunButton = true;
 
-    const player = new Player((cell, playing) => {
-      cell.node.classList.toggle('jp-course-playing', playing);
-      const btn = cell.node.querySelector<HTMLButtonElement>(
-        ':scope > .jp-course-play'
-      );
-      if (btn) {
-        btn.innerHTML = playing ? ICON_STOP : ICON_PLAY;
-        btn.title = playing ? 'Stop narration' : 'Play narration';
-        btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    // ----- Narration session (see "Lesson steps and the player bar" below) -----
+    /** The step the listener is on. It outlives a pause and the gap between steps. */
+    interface ISession {
+      panel: NotebookPanel;
+      cell: Cell;
+      /** Carry on to the following steps when this one ends. */
+      continuous: boolean;
+      /** This step was heard to its end. */
+      ended: boolean;
+      /** In the short gap before the next step starts. */
+      advancing: boolean;
+    }
+    let session: ISession | null = null;
+    /** Changes whenever the session is redirected, so a finished step can tell. */
+    let seq = 0;
+    let showPlayerBar = true;
+    let showLessonProgress = true;
+    let courseSettings: ISettingRegistry.ISettings | null = null;
+    const bars = new Map<NotebookPanel, { bar: PlayerBar; widget: Widget }>();
+    const lessonButtons = new Map<
+      NotebookPanel,
+      { widget: Widget; label: (running: boolean) => void }
+    >();
+    let currentMark: Cell | null = null;
+
+    const player = new Player(
+      (cell, state) => {
+        const playing = state === 'playing';
+        cell.node.classList.toggle('jp-course-playing', playing);
+        const btn = cell.node.querySelector<HTMLButtonElement>(
+          ':scope > .jp-course-play'
+        );
+        if (btn) {
+          btn.innerHTML = playing ? ICON_STOP : ICON_PLAY;
+          btn.title = playing ? 'Stop narration' : 'Play narration';
+          btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        }
+        render();
+      },
+      () => {
+        if (session) {
+          renderBar(session.panel);
+        }
       }
-    });
+    );
 
     if (settings) {
       settings
         .load(PLUGIN_ID)
         .then(s => {
+          courseSettings = s;
           const apply = () => {
             player.rate = (s.get('voiceRate').composite as number) ?? 1;
             player.lang = (s.get('voiceLang').composite as string) || 'en-US';
@@ -264,6 +453,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
               showRunButton = show;
               tracker.forEach(panel => decorate(panel));
             }
+            showPlayerBar = s.get('playerBar').composite !== false;
+            showLessonProgress = s.get('lessonProgress').composite !== false;
+            tracker.forEach(panel => renderProgress(panel));
+            render();
           };
           apply();
           s.changed.connect(apply);
@@ -330,12 +523,19 @@ const plugin: JupyterFrontEndPlugin<void> = {
       return { text, label: 'narration' };
     }
 
-    function toggleCell(panel: NotebookPanel, cell: Cell): Promise<boolean> {
-      if (player.current === cell) {
+    /** The round button on a cell: play just that cell, or stop it. */
+    function toggleCell(panel: NotebookPanel, cell: Cell): void {
+      if (player.current !== cell) {
+        // The listener pressed a button they can see, so the page stays put.
+        startStep(panel, cell, false, false);
+      } else if (player.playing) {
+        seq++;
+        session = { panel, cell, continuous: false, ended: false, advancing: false };
         player.stop();
-        return Promise.resolve(false);
+      } else {
+        // Paused from the player bar: carry on from where it was.
+        player.resume();
       }
-      return player.play(cell, () => resolveSource(panel, cell));
     }
 
     function updateButton(panel: NotebookPanel, cell: Cell): void {
@@ -346,7 +546,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
       cell.node.classList.toggle('jp-course-has-audio', !!meta);
       if (!meta) {
         btn?.remove();
-        if (player.current === cell) {
+        if (session?.cell === cell) {
+          closeSession();
+        } else if (player.current === cell) {
           player.stop();
         }
         return;
@@ -362,7 +564,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         btn.addEventListener('click', ev => {
           ev.preventDefault();
           ev.stopPropagation();
-          void toggleCell(panel, cell);
+          toggleCell(panel, cell);
         });
         btn.addEventListener('dblclick', ev => ev.stopPropagation());
         cell.node.appendChild(btn);
@@ -374,9 +576,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
       for (const cell of panel.content.widgets) {
         if (!decorated.has(cell)) {
           decorated.add(cell);
-          cell.model.metadataChanged.connect(() => updateButton(panel, cell));
+          cell.model.metadataChanged.connect(() => {
+            updateButton(panel, cell);
+            // Narration added or removed: the toolbar button may come or go.
+            render();
+          });
           cell.disposed.connect(() => {
-            if (player.current === cell) {
+            if (session?.cell === cell) {
+              closeSession();
+            } else if (player.current === cell) {
               player.stop();
             }
           });
@@ -385,6 +593,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         updateButton(panel, cell);
         updateRunBar(panel, cell);
       }
+      render();
     }
 
     // ----- Run button on code cells -----
@@ -537,65 +746,404 @@ const plugin: JupyterFrontEndPlugin<void> = {
       });
     }
 
-    /** The "Play lesson" button in the notebook toolbar. */
+    // ----- Lesson steps and the player bar -----
+    // A lesson's steps are its cells that have narration, in order. The session
+    // remembers which step the listener is on; the bar shows it and moves it.
+
+    function steps(panel: NotebookPanel): Cell[] {
+      return panel.content.widgets.filter(cell => !!getMeta(cell));
+    }
+
+    /** Make a step the active cell and bring its top to the top of the view. */
+    function reveal(panel: NotebookPanel, cell: Cell): void {
+      const index = panel.content.widgets.indexOf(cell);
+      if (index < 0) {
+        return;
+      }
+      panel.content.activeCellIndex = index;
+      // 'start', not 'center': a long cell would otherwise open on its middle.
+      panel.content.scrollToItem(index, 'start').catch(() => {
+        /* the notebook was closed while scrolling */
+      });
+    }
+
+    /** Play one step from its start; `continuous` carries on to the ones after it. */
+    function startStep(
+      panel: NotebookPanel,
+      cell: Cell,
+      continuous: boolean,
+      scroll = true
+    ): void {
+      const mine = ++seq;
+      session = { panel, cell, continuous, ended: false, advancing: false };
+      if (scroll) {
+        reveal(panel, cell);
+      }
+      void player
+        .play(cell, () => resolveSource(panel, cell))
+        .then(completed => {
+          const s = session;
+          if (mine !== seq || !s) {
+            return;
+          }
+          if (!completed) {
+            // It could not be played; the bar goes back to its Play button.
+            render();
+            return;
+          }
+          s.ended = true;
+          const list = steps(panel);
+          const next = list[list.indexOf(cell) + 1];
+          if (!s.continuous || !next) {
+            s.continuous = false;
+            render();
+            return;
+          }
+          // A short breath between steps.
+          s.advancing = true;
+          render();
+          window.setTimeout(() => {
+            if (mine === seq && !panel.isDisposed && !next.isDisposed) {
+              startStep(panel, next, true);
+            }
+          }, 500);
+        });
+    }
+
+    /** Stop narration and put the bar away. */
+    function closeSession(): void {
+      seq++;
+      session = null;
+      player.stop();
+      render();
+    }
+
+    /** Point the session at another step, playing it if narration was playing. */
+    function goToStep(s: ISession, target: Cell): void {
+      const wasPlaying =
+        s.advancing || (player.current === s.cell && player.playing);
+      if (wasPlaying) {
+        startStep(s.panel, target, true);
+        return;
+      }
+      seq++;
+      session = { ...s, cell: target, ended: false, advancing: false };
+      player.stop();
+      reveal(s.panel, target);
+      render();
+    }
+
+    const barActions = {
+      toggle: (): void => {
+        const s = session;
+        if (!s) {
+          return;
+        }
+        if (s.advancing) {
+          // Paused in the gap between two steps: Play then starts the next one.
+          seq++;
+          s.advancing = false;
+          render();
+        } else if (player.current === s.cell) {
+          if (player.playing) {
+            player.pause();
+          } else {
+            // The bar plays the lesson onwards, however this step was started.
+            s.continuous = true;
+            player.resume();
+          }
+        } else {
+          const list = steps(s.panel);
+          const target = s.ended
+            ? list[list.indexOf(s.cell) + 1] ?? list[0]
+            : s.cell;
+          if (target) {
+            startStep(s.panel, target, true);
+          }
+        }
+      },
+      previous: (): void => {
+        const s = session;
+        if (!s) {
+          return;
+        }
+        const list = steps(s.panel);
+        const heard =
+          s.ended || (player.current === s.cell && player.heardSome);
+        const target = list[previousStep(list.indexOf(s.cell), heard)];
+        if (target) {
+          goToStep(s, target);
+        }
+      },
+      next: (): void => {
+        const s = session;
+        if (!s) {
+          return;
+        }
+        const list = steps(s.panel);
+        const target = list[list.indexOf(s.cell) + 1];
+        if (target) {
+          goToStep(s, target);
+        }
+      },
+      reveal: (): void => {
+        if (session) {
+          reveal(session.panel, session.cell);
+        }
+      },
+      speed: (): void => {
+        const rate = nextSpeed(player.rate);
+        player.rate = rate;
+        // Remembered for next time, like any other setting.
+        courseSettings?.set('voiceRate', rate).catch(() => {
+          /* the speed still applies until the page is reloaded */
+        });
+        render();
+      },
+      close: closeSession
+    };
+
+    function barView(s: ISession): IPlayerBarView {
+      const list = steps(s.panel);
+      const index = list.indexOf(s.cell);
+      const loaded = player.current === s.cell;
+      const heard = loaded ? player.progress : { fraction: s.ended ? 1 : 0 };
+      const playing = s.advancing || (loaded && player.playing);
+      let playLabel = 'Play';
+      if (playing) {
+        playLabel = 'Pause';
+      } else if (s.ended && !loaded) {
+        playLabel =
+          index < list.length - 1 ? 'Play the next part' : 'Play the lesson again';
+      }
+      return {
+        playing,
+        playLabel,
+        step: stepLabel(index, list.length),
+        title: stepTitle(s.cell.model.type, s.cell.model.sharedModel.getSource()),
+        fraction: lessonFraction(index, list.length, heard.fraction),
+        time:
+          heard.duration !== undefined
+            ? `${formatClock(heard.elapsed ?? 0)} / ${formatClock(heard.duration)}`
+            : '',
+        speed: speedLabel(player.rate),
+        hasPrevious: index > 0 || s.ended || (loaded && player.heardSome),
+        hasNext: index < list.length - 1
+      };
+    }
+
+    /** Show, update or hide the bar under one notebook. */
+    function renderBar(panel: NotebookPanel): void {
+      const s = session?.panel === panel ? session : null;
+      if (panel.isDisposed) {
+        return;
+      }
+      let entry = bars.get(panel);
+      if (!s || !showPlayerBar) {
+        entry?.widget.hide();
+        return;
+      }
+      if (!entry) {
+        const bar = new PlayerBar(barActions);
+        const widget = new Widget({ node: bar.node });
+        // Docked under the notebook, at its own height.
+        (panel.layout as BoxLayout).addWidget(widget);
+        BoxLayout.setStretch(widget, 0);
+        entry = { bar, widget };
+        bars.set(panel, entry);
+      }
+      entry.bar.update(barView(s));
+      entry.widget.show();
+    }
+
+    /** Bring every bar, toolbar button and cell marker in line with the session. */
+    function render(): void {
+      if (session && !steps(session.panel).includes(session.cell)) {
+        // The step lost its narration or was deleted.
+        session = null;
+      }
+      tracker.forEach(panel => {
+        const s = session?.panel === panel ? session : null;
+        const button = lessonButtons.get(panel);
+        if (button && !panel.isDisposed) {
+          button.label(!!s && s.continuous && !s.ended);
+          // A notebook with nothing to narrate gets no narration controls.
+          button.widget.setHidden(steps(panel).length === 0);
+        }
+        renderBar(panel);
+      });
+      const mark = session?.cell ?? null;
+      if (currentMark !== mark) {
+        if (currentMark && !currentMark.isDisposed) {
+          currentMark.node.classList.remove('jp-course-current');
+        }
+        mark?.node.classList.add('jp-course-current');
+        currentMark = mark;
+      }
+    }
+
+    // ----- Lesson progress strip -----
+    // Only on notebooks whose own metadata says "course": { "lesson": true }.
+    // Narration has nothing to do with it: a lesson without any still gets it,
+    // and a notebook with narration but no marker does not.
+
+    const strips = new Map<
+      NotebookPanel,
+      { strip: LessonProgress; widget: Widget; frame: number }
+    >();
+
+    function isLessonPanel(panel: NotebookPanel): boolean {
+      return isLesson(panel.content.model?.getMetadata(META_KEY));
+    }
+
+    /** The first cell whose bottom is below the top of the view. */
+    function topCellIndex(panel: NotebookPanel): number {
+      const top = panel.content.outerNode.getBoundingClientRect().top;
+      const cells = panel.content.widgets;
+      for (let i = 0; i < cells.length; i++) {
+        const rect = cells[i].node.getBoundingClientRect();
+        if (rect.height > 0 && rect.bottom > top + 24) {
+          return i;
+        }
+      }
+      return Math.max(0, panel.content.activeCellIndex);
+    }
+
+    /** Show, update or remove the strip on one notebook. */
+    function renderProgress(panel: NotebookPanel): void {
+      if (panel.isDisposed) {
+        return;
+      }
+      let entry = strips.get(panel);
+      if (!showLessonProgress || !isLessonPanel(panel)) {
+        if (entry) {
+          cancelAnimationFrame(entry.frame);
+          entry.widget.dispose();
+          strips.delete(panel);
+        }
+        return;
+      }
+      if (!entry) {
+        const strip = new LessonProgress();
+        const widget = new Widget({ node: strip.node });
+        panel.contentHeader.addWidget(widget);
+        entry = { strip, widget, frame: 0 };
+        strips.set(panel, entry);
+      }
+      const outer = panel.content.outerNode;
+      const fraction = scrollFraction(
+        outer.scrollTop,
+        outer.scrollHeight,
+        outer.clientHeight
+      );
+      const sections = lessonSections(
+        panel.content.widgets.map(cell => ({
+          type: cell.model.type,
+          source: cell.model.sharedModel.getSource()
+        }))
+      );
+      // At the very end the last part is in view even if an earlier one is at the top.
+      const at =
+        fraction >= 0.999 && outer.scrollHeight > outer.clientHeight + 1
+          ? sections.length - 1
+          : sectionAt(sections, topCellIndex(panel));
+      entry.strip.update({
+        step: at >= 0 ? stepLabel(at, sections.length) : '',
+        title: at >= 0 ? sections[at].title : PathExt.basename(panel.context.path, '.ipynb'),
+        fraction
+      });
+    }
+
+    /** Redraw on the next frame, at most once per frame. */
+    function scheduleProgress(panel: NotebookPanel): void {
+      const entry = strips.get(panel);
+      if (!entry) {
+        renderProgress(panel);
+        return;
+      }
+      if (!entry.frame) {
+        entry.frame = requestAnimationFrame(() => {
+          entry.frame = 0;
+          renderProgress(panel);
+        });
+      }
+    }
+
+    /** Follow scrolling, growing outputs and the lesson marker of one notebook. */
+    function watchProgress(panel: NotebookPanel): void {
+      const update = () => scheduleProgress(panel);
+      panel.content.outerNode.addEventListener('scroll', update, { passive: true });
+      const resize = new ResizeObserver(update);
+      resize.observe(panel.content.outerNode);
+      resize.observe(panel.content.viewportNode);
+      const watchModel = () => {
+        panel.content.model?.metadataChanged.connect(update);
+        panel.content.model?.cells.changed.connect(update);
+        update();
+      };
+      panel.context.ready.then(watchModel);
+      panel.content.modelChanged.connect(watchModel);
+      panel.disposed.connect(() => {
+        resize.disconnect();
+        const entry = strips.get(panel);
+        if (entry) {
+          cancelAnimationFrame(entry.frame);
+        }
+        strips.delete(panel);
+      });
+    }
+
+    /**
+     * The "Play lesson" button in the notebook toolbar. It is hidden until the
+     * notebook turns out to have narration, so a notebook without any (a
+     * student's own, say) never shows it.
+     */
     function addLessonButton(panel: NotebookPanel): void {
       const node = document.createElement('button');
       node.className = 'jp-course-lesson-btn';
       node.type = 'button';
-      const label = (running: boolean) => {
+      let running: boolean | null = null;
+      const label = (now: boolean) => {
+        if (now === running) {
+          return;
+        }
+        running = now;
         node.innerHTML =
-          (running ? ICON_STOP : ICON_PLAY) +
-          `<span>${running ? 'Stop lesson' : 'Play lesson'}</span>`;
-        node.title = running
+          (now ? ICON_STOP : ICON_PLAY) +
+          `<span>${now ? 'Stop lesson' : 'Play lesson'}</span>`;
+        node.title = now
           ? 'Stop narrating the lesson'
           : 'Narrate every cell in order';
       };
       label(false);
-      let runId = 0;
-      let running = false;
+      const widget = new Widget({ node });
+      widget.hide();
+      lessonButtons.set(panel, { widget, label });
 
-      node.addEventListener('click', async () => {
+      node.addEventListener('click', () => {
         if (running) {
-          runId++;
-          player.stop();
+          closeSession();
           return;
         }
-        const myRun = ++runId;
-        running = true;
-        label(true);
-        try {
-          const cells = panel.content.widgets;
-          for (let i = 0; i < cells.length; i++) {
-            if (myRun !== runId || panel.isDisposed) {
-              break;
-            }
-            const cell = cells[i];
-            if (!getMeta(cell)) {
-              continue;
-            }
-            panel.content.activeCellIndex = i;
-            cell.node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const completed = await player.play(cell, () =>
-              resolveSource(panel, cell)
-            );
-            if (!completed) {
-              break;
-            }
-            await new Promise(r => setTimeout(r, 500));
-          }
-        } finally {
-          running = false;
-          label(false);
+        const first = steps(panel)[0];
+        if (first) {
+          startStep(panel, first, true);
         }
       });
 
-      panel.toolbar.insertItem(10, 'course-play-lesson', new Widget({ node }));
+      panel.toolbar.insertItem(10, 'course-play-lesson', widget);
     }
 
     tracker.widgetAdded.connect((_, panel) => {
       addLessonButton(panel);
       watchKernel(panel);
-      const refresh = () => setTimeout(() => decorate(panel), 0);
+      watchProgress(panel);
+      const refresh = () =>
+        setTimeout(() => {
+          decorate(panel);
+          // Adding or removing cells renumbers the steps.
+          render();
+        }, 0);
       panel.context.ready.then(() => {
         decorate(panel);
         panel.content.model?.cells.changed.connect(refresh);
@@ -606,9 +1154,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       });
       panel.disposed.connect(() => {
         const current = player.current;
-        if (current && panel.content.widgets.includes(current)) {
+        if (session?.panel === panel) {
+          closeSession();
+        } else if (current && panel.content.widgets.includes(current)) {
           player.stop();
         }
+        bars.delete(panel);
+        lessonButtons.delete(panel);
       });
     });
 
@@ -656,6 +1208,33 @@ const plugin: JupyterFrontEndPlugin<void> = {
           delete meta.audio;
           meta.narration = result.value?.trim() ? result.value.trim() : true;
           cell.model.setMetadata(META_KEY, meta);
+        }
+      }
+    });
+
+    app.commands.addCommand('course-kit:toggle-lesson', {
+      label: 'Lesson: Mark This Notebook as a Lesson',
+      caption: 'Show the lesson progress strip on this notebook, for everyone who opens it',
+      isEnabled: () => !!tracker.currentWidget?.content.model,
+      isToggled: () =>
+        !!tracker.currentWidget && isLessonPanel(tracker.currentWidget),
+      execute: () => {
+        const model = tracker.currentWidget?.content.model;
+        if (!model) {
+          return;
+        }
+        const meta = {
+          ...((model.getMetadata(META_KEY) as Record<string, unknown>) || {})
+        };
+        if (isLesson(meta)) {
+          delete meta.lesson;
+        } else {
+          meta.lesson = true;
+        }
+        if (Object.keys(meta).length) {
+          model.setMetadata(META_KEY, meta);
+        } else {
+          model.deleteMetadata(META_KEY);
         }
       }
     });
