@@ -109,11 +109,14 @@ describe('progress', () => {
     expect(recordVisit({}, 'a', 5, 2.7, 1).a.fraction).toBe(1);
   });
 
-  it('marks done by hand, and not done starts over', () => {
-    let store = setDone({}, 'a', true, 5);
+  it('marks done by hand, and not done keeps the place', () => {
+    let store = recordVisit({}, 'a', 0.4, 7, 1);
+    store = setDone(store, 'a', true, 5);
     expect(lessonStatus(store.a)).toBe('done');
     store = setDone(store, 'a', false, 6);
-    expect(store.a).toBeUndefined();
+    expect(store.a).toEqual({ fraction: 1, cell: 7, seen: 6, done: false });
+    expect(lessonStatus(store.a)).toBe('started');
+    expect(setDone({}, 'b', false, 6)).toEqual({});
     expect(lessonStatus(undefined)).toBe('new');
     expect(lessonStatus(recordVisit({}, 'b', 0.1, 0, 1).b)).toBe('started');
   });

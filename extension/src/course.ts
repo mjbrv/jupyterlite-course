@@ -199,7 +199,10 @@ export function recordVisit(
   };
 }
 
-/** Mark a lesson done or not done by hand. Not done starts it over. */
+/**
+ * Mark a lesson done or not done by hand. Not done keeps how far the learner
+ * read and where they were, so an undo never loses their place.
+ */
 export function setDone(
   store: ProgressStore,
   path: string,
@@ -208,9 +211,7 @@ export function setDone(
 ): ProgressStore {
   const before = store[path];
   if (!done) {
-    const rest = { ...store };
-    delete rest[path];
-    return rest;
+    return before ? { ...store, [path]: { ...before, seen: now, done: false } } : store;
   }
   return {
     ...store,

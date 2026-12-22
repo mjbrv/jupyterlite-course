@@ -17,14 +17,22 @@ describe('lessonEnd', () => {
 
   it('goes on to the next lesson not done yet', () => {
     let store = setDone({}, 'a', true, 1);
-    expect(lessonEnd(lessons, store, 'a')).toMatchObject({ done: true, next: lessons[1], nextNumber: 2 });
+    expect(lessonEnd(lessons, store, 'a')).toMatchObject({
+      done: true,
+      next: lessons[1],
+      nextNumber: 2
+    });
     store = setDone(store, 'b', true, 2);
     expect(lessonEnd(lessons, store, 'a').next).toBe(lessons[2]);
   });
 
   it('wraps round to a lesson left behind earlier in the course', () => {
     const store = setDone(setDone({}, 'b', true, 1), 'c', true, 2);
-    expect(lessonEnd(lessons, store, 'c')).toMatchObject({ next: lessons[0], nextNumber: 1, courseDone: false });
+    expect(lessonEnd(lessons, store, 'c')).toMatchObject({
+      next: lessons[0],
+      nextNumber: 1,
+      courseDone: false
+    });
   });
 
   it('says the course is done once every lesson is', () => {
@@ -32,11 +40,18 @@ describe('lessonEnd', () => {
     for (const l of lessons) {
       store = setDone(store, l.path, true, 1);
     }
-    expect(lessonEnd(lessons, store, 'b')).toMatchObject({ next: null, nextNumber: 0, courseDone: true });
+    expect(lessonEnd(lessons, store, 'b')).toMatchObject({
+      next: null,
+      nextNumber: 0,
+      courseDone: true
+    });
   });
 
   it('handles a path that is not in the course', () => {
-    expect(lessonEnd(lessons, {}, 'x')).toMatchObject({ done: false, next: lessons[0] });
+    expect(lessonEnd(lessons, {}, 'x')).toMatchObject({
+      done: false,
+      next: lessons[0]
+    });
   });
 });
 
@@ -52,6 +67,9 @@ describe('sidebarLabel', () => {
   });
   it('cuts long names', () => {
     expect(sidebarLabel('x', '', 'A Very Long Panel Name Indeed')).toBe('A Very Long…');
+    expect(sidebarLabel('x', '', 'A Very Long Panel Name Indeed', Infinity)).toBe(
+      'A Very Long Panel Name Indeed'
+    );
   });
 });
 

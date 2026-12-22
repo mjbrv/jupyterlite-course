@@ -53,14 +53,17 @@ export const sidebarLabels: JupyterFrontEndPlugin<void> = {
       if (!node) {
         return;
       }
+      node.classList.add('kg-sidebar-labelled');
       for (const tab of Array.from(node.querySelectorAll<HTMLElement>('.lm-TabBar-tab'))) {
-        const text = sidebarLabel(
-          tab.dataset.id ?? '',
-          tab.querySelector('.lm-TabBar-tabLabel')?.textContent ?? '',
-          tab.title ?? ''
-        );
+        const own = tab.querySelector('.lm-TabBar-tabLabel')?.textContent ?? '';
+        const text = sidebarLabel(tab.dataset.id ?? '', own, tab.title ?? '');
         if (tab.dataset.kgLabel !== text) {
           tab.dataset.kgLabel = text;
+        }
+        // The shown label may be cut short; screen readers get the whole name.
+        const full = sidebarLabel(tab.dataset.id ?? '', own, tab.title ?? '', Infinity);
+        if (full && tab.getAttribute('aria-label') !== full) {
+          tab.setAttribute('aria-label', full);
         }
       }
       if (fold.parentElement !== node) {
@@ -70,7 +73,9 @@ export const sidebarLabels: JupyterFrontEndPlugin<void> = {
 
     const apply = () => {
       document.body.dataset.kgSidebarLabels = shown ? 'on' : 'off';
-      fold.title = shown ? 'Fold the sidebar to icons only' : 'Show the names of the sidebar panels';
+      fold.title = shown
+        ? 'Fold the sidebar to icons only'
+        : 'Show the names of the sidebar panels';
       fold.setAttribute('aria-label', fold.title);
       fold.setAttribute('aria-expanded', String(shown));
       label();
@@ -93,6 +98,8 @@ export const sidebarLabels: JupyterFrontEndPlugin<void> = {
       label: 'Sidebar Labels',
       caption: 'Show the names of the sidebar panels next to their icons (Simple mode)',
       isToggled: () => shown,
+      // Labels show only in Simple mode.
+      isEnabled: () => document.body.dataset.kgMode === 'simple',
       execute: toggle
     });
 
@@ -101,9 +108,13 @@ export const sidebarLabels: JupyterFrontEndPlugin<void> = {
     const watch = new MutationObserver(records => {
       if (records.some(r => r.attributeName === 'data-kg-mode')) {
         refit();
+        app.commands.notifyCommandChanged(CMD_SIDEBAR_LABELS);
       }
     });
-    watch.observe(document.body, { attributes: true, attributeFilter: ['data-kg-mode'] });
+    watch.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-kg-mode']
+    });
 
     void app.restored.then(() => {
       apply();
@@ -115,7 +126,13 @@ export const sidebarLabels: JupyterFrontEndPlugin<void> = {
             queued = 0;
             label();
           });
-        }).observe(node, { childList: true, subtree: true });
+        }).observe(node, {
+          childList: true,
+          subtree: true,
+          // A panel's tooltip can change after it is added.
+          attributes: true,
+          attributeFilter: ['title']
+        });
       }
     });
   }

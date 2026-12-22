@@ -3,14 +3,17 @@
    each icon has its name beside it. Full mode keeps the stock icon-only bar.
    ========================================================================== */
 
-body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left {
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled {
   min-width: 112px !important;
   max-width: 112px !important;
 }
 
 /* A tab stacks its icon and (empty) label in a column: lay it out as a row
    of icon and name instead. */
-body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left .lm-TabBar-tab {
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled
+  .lm-TabBar-tab {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
@@ -21,7 +24,7 @@ body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left
 }
 
 body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
-  .jp-SideBar.jp-mod-left
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled
   .lm-TabBar-tab
   > .lm-TabBar-tabIcon {
   flex: 0 0 auto;
@@ -29,13 +32,15 @@ body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
 }
 
 body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
-  .jp-SideBar.jp-mod-left
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled
   .lm-TabBar-tab
   > .lm-TabBar-tabLabel {
   display: none;
 }
 
-body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left .lm-TabBar-tab::after {
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled
+  .lm-TabBar-tab::after {
   content: attr(data-kg-label);
   /* JupyterLab draws the open tab's marker with this same ::after. */
   position: static;
@@ -54,7 +59,7 @@ body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left
 }
 
 body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
-  .jp-SideBar.jp-mod-left
+  .jp-SideBar.jp-mod-left.kg-sidebar-labelled
   .lm-TabBar-tab.lm-mod-current::after {
   font-weight: 600;
   color: var(--jp-brand-color1);

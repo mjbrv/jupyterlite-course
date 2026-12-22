@@ -54,17 +54,65 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+let guarded = false;
+
+/**
+ * JupyterLab reads shortcuts on the way down to the focused element, so the
+ * notebook's command-mode Enter (edit the cell) would win over a focused card
+ * button. Stop Enter and Space for those buttons before that, once per page;
+ * the button still gets its click.
+ */
+function guardButtonKeys(): void {
+  if (guarded) {
+    return;
+  }
+  guarded = true;
+  window.addEventListener(
+    'keydown',
+    event => {
+      const target = event.target as Element | null;
+      if (
+        (event.key === 'Enter' || event.key === ' ') &&
+        !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) &&
+        target instanceof HTMLButtonElement &&
+        target.closest('.kg-lesson-end')
+      ) {
+        event.stopPropagation();
+      }
+    },
+    true
+  );
+}
+
 /**
  * Draw the card into `host`, replacing what was there. The card is drawn
  * again only when what it shows changes, so a redraw from scrolling never
  * swaps the button out from under a click.
  */
-export function renderLessonEnd(host: HTMLElement, end: ILessonEnd, actions: ILessonEndActions): void {
-  const key = JSON.stringify([end.done, end.next?.path, end.next?.title, end.nextNumber, end.courseDone]);
+export function renderLessonEnd(
+  host: HTMLElement,
+  end: ILessonEnd,
+  actions: ILessonEndActions
+): void {
+  const key = JSON.stringify([
+    end.done,
+    end.next?.path,
+    end.next?.title,
+    end.nextNumber,
+    end.courseDone
+  ]);
   if (host.dataset.key === key) {
     return;
   }
   host.dataset.key = key;
+  if (!host.dataset.keys) {
+    // The card sits inside the notebook, which pulls focus back to its active
+    // cell and moves it again on every key: keep both to the card.
+    host.dataset.keys = 'own';
+    host.addEventListener('focusin', event => event.stopPropagation());
+    host.addEventListener('keydown', event => event.stopPropagation());
+    guardButtonKeys();
+  }
   host.replaceChildren();
   host.dataset.done = String(end.done);
   if (!end.done) {
@@ -87,7 +135,7 @@ export function renderLessonEnd(host: HTMLElement, end: ILessonEnd, actions: ILe
   go.addEventListener('click', () => (end.next ? actions.open(end.next.path) : actions.home()));
   const undo = el('button', 'kg-end-undo', 'Mark as not done');
   undo.type = 'button';
-  undo.title = 'Start this lesson over: it no longer counts as done';
+  undo.title = 'This lesson no longer counts as done; your place in it is kept';
   undo.addEventListener('click', () => actions.setDone(false));
   row.append(go, undo);
   host.append(row);

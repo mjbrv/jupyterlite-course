@@ -25,13 +25,18 @@ const MAX_LENGTH = 12;
  * The label for a sidebar tab: a short name for a known panel, else the
  * panel's own title or tooltip without its shortcut ("Git (Ctrl+G)" → "Git").
  */
-export function sidebarLabel(id: string, label: string, caption: string): string {
+export function sidebarLabel(
+  id: string,
+  label: string,
+  caption: string,
+  max: number = MAX_LENGTH
+): string {
   const known = LABELS[id];
   if (known) {
     return known;
   }
   const text = (label.trim() || caption.replace(/\s*\(.*\)\s*$/, '').trim()).replace(/\s+/g, ' ');
-  return text.length > MAX_LENGTH ? text.slice(0, MAX_LENGTH - 1).trimEnd() + '…' : text;
+  return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
 }
 
 /** Whether labels show: on unless the learner folded them. */

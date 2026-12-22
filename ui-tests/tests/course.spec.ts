@@ -54,9 +54,7 @@ test('marks a lesson done from its right-click menu', async ({ page }) => {
   await expect(page.locator('.kg-panel-sub')).toContainText('1 done');
 });
 
-test('marks a lesson complete from the button at its end, not by scrolling', async ({
-  page
-}) => {
+test('marks a lesson complete from the button at its end, not by scrolling', async ({ page }) => {
   await open(page);
   await page.locator('.kg-lesson-button', { hasText: LESSON }).click();
   const notebook = page.locator('.jp-NotebookPanel:not(.lm-mod-hidden)');
@@ -76,6 +74,8 @@ test('marks a lesson complete from the button at its end, not by scrolling', asy
   await end.getByRole('button', { name: 'Mark as not done' }).click();
   await expect(end.getByRole('button', { name: 'Mark lesson complete' })).toBeVisible();
   await expect(row).not.toContainText('Done');
+  // Undoing keeps how far the learner read.
+  await expect(row).toContainText('% read');
 });
 
 test('labels the sidebar icons and folds them away', async ({ page }) => {
@@ -97,4 +97,18 @@ test('labels the sidebar icons and folds them away', async ({ page }) => {
   await expect(page.locator('body')).toHaveAttribute('data-kg-sidebar-labels', 'off');
   await bar.locator('.kg-sidebar-fold').click();
   await expect.poll(async () => (await bar.boundingBox())!.width).toBeGreaterThan(90);
+});
+
+test('marks a lesson complete from the keyboard', async ({ page }) => {
+  await open(page);
+  await page.locator('.kg-lesson-button', { hasText: LESSON }).click();
+  const notebook = page.locator('.jp-NotebookPanel:not(.lm-mod-hidden)');
+  const end = notebook.locator('.kg-lesson-end');
+  await end.scrollIntoViewIfNeeded();
+  await end.getByRole('button', { name: 'Mark lesson complete' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(end).toContainText('Lesson complete');
+  await end.getByRole('button', { name: 'Mark as not done' }).focus();
+  await page.keyboard.press(' ');
+  await expect(end.getByRole('button', { name: 'Mark lesson complete' })).toBeVisible();
 });
