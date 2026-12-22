@@ -1,4 +1,4 @@
-"""Course Lab: JupyterLab with the Course Kit, your branding and default settings.
+"""koolGee: JupyterLab with the Course Kit, your branding and default settings.
 
 The file browser lists `.env` and `.venv` so those course files are visible
 in the sidebar.

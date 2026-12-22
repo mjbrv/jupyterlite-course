@@ -42,8 +42,8 @@ Supported audio: mp3, wav, ogg, m4a, aac, webm, flac.
 ## Themes
 
 The extension adds four themes, shown in Settings → Theme under your brand name
-(for example **Course Lab Light**, **Course Lab Sepia**, **Course Lab Sage** and
-**Course Lab Dark**). Sepia (warm paper) and Sage (soft green) are reading variants of Light.
+(for example **koolGee Light**, **koolGee Sepia**, **koolGee Sage** and
+**koolGee Dark**). Sepia (warm paper) and Sage (soft green) are reading variants of Light.
 The theme button in the top bar shows the current theme's icon and opens a dropdown of these
 four only. They restyle JupyterLab's colours, fonts, corners, tabs and side bars; picking a stock
 JupyterLab theme in Settings → Theme brings the stock look back.
@@ -53,7 +53,7 @@ JupyterLab theme in Settings → Theme brings the stock look back.
 - `style/chrome.css` holds the frame (tabs, side bars, panels). It names JupyterLab's own
   classes, so look the app over after a JupyterLab upgrade.
 - Settings store the themes as `Course Kit Light`, `Course Kit Sepia`, `Course Kit Sage` and
-  `Course Kit Dark`. The Course Lab
+  `Course Kit Dark`. The koolGee
   distribution makes them the default in `config/settings/overrides.json`.
 
 The notebook and side bar icons are replaced as well, and when a logo is configured the loading

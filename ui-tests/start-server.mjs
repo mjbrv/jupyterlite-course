@@ -1,7 +1,7 @@
 /**
- * Starts Course Lab for the browser tests on a throwaway folder, with its own
+ * Starts koolGee for the browser tests on a throwaway folder, with its own
  * settings and workspaces, so a run never touches your lessons or preferences.
- * Set COURSE_LAB_PYTHON to pick the Python that has Course Lab installed.
+ * Set KOOLGEE_PYTHON to pick the Python that has koolGee installed.
  */
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -47,10 +47,10 @@ function silentWav(seconds) {
 }
 
 const server = spawn(
-  process.env.COURSE_LAB_PYTHON ?? 'python',
+  process.env.KOOLGEE_PYTHON ?? 'python',
   [
     '-m',
-    'course_lab',
+    'koolgee',
     work,
     '--no-browser',
     '--ip=localhost',
@@ -70,7 +70,7 @@ const server = spawn(
   }
 );
 server.on('error', err => {
-  console.error(`Could not start Course Lab: ${err.message}`);
+  console.error(`Could not start koolGee: ${err.message}`);
   process.exit(1);
 });
 server.on('exit', code => process.exit(code ?? 1));

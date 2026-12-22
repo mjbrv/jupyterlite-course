@@ -9,8 +9,8 @@ course-site/
 │   ├── lesson-01-html-and-css.ipynb
 │   └── audio/welcome.mp3
 ├── extension/                       ← the Course Kit extension (▶ buttons + course theme)
-├── distribution/                    ← "Course Lab": desktop JupyterLab + Course Kit + branding
-├── ui-tests/                        ← browser tests for Course Lab
+├── distribution/                    ← "koolGee": desktop JupyterLab + Course Kit + branding
+├── ui-tests/                        ← browser tests for koolGee
 ├── jupyter_lite_config.json
 ├── overrides.json                   ← default settings of the web version
 ├── requirements.txt
@@ -55,10 +55,10 @@ python -m pytest distribution/tests      # launcher, file listing, shipped setti
 cd ui-tests && npm ci && npx playwright install chromium && npm test
 ```
 
-The browser tests (`ui-tests/`) start the installed Course Lab on a throwaway folder with its
+The browser tests (`ui-tests/`) start the installed koolGee on a throwaway folder with its
 own settings, so they never touch your lessons or preferences. They test what is *installed*:
 after changing the extension, build and `pip install ./extension` again first. Set
-`COURSE_LAB_PYTHON` to use a Python other than the one on your PATH.
+`KOOLGEE_PYTHON` to use a Python other than the one on your PATH.
 
 When you fix a bug, add a test that fails without the fix.
 

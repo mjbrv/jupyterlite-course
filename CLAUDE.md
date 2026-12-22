@@ -28,7 +28,18 @@ After every request that changed files in this repo:
    (N restarts at 1 each day), appends the entry under its date in
    `docs/changelogs/changelog.json` with the branch and commit, commits those
    two files, then pushes the branch with `git push -u origin <branch>`.
-5. Never edit or renumber existing changelog files, never force-push, and
-   never push straight to `main` unless the user says so; work goes on a
-   branch and reaches `main` through a pull request.
+5. Never edit or renumber changelog entries that are already on `main`, never
+   force-push, and never push straight to `main` unless the user says so; work
+   goes on a branch and reaches `main` through a pull request.
 6. If the push fails, report the error and stop; do not retry with `--force`.
+7. Before creating a pull request, and again after merging `main` into the
+   branch, check the changelog numbering against `main`:
+   `git fetch origin`, then find the highest `N` that `origin/main` has for the
+   same date (in `docs/changelogs/changelog.json` and that date's folder).
+   Every changelog entry this branch adds for that date must come after it:
+   renumber the branch's own entries to the last number on `main` + 1, + 2, …
+   in time order. That means renaming the file (`git mv`), the `# N.` heading
+   inside it, and the `counter` and `file` fields of its `changelog.json`
+   entry. Example: if `main` already has a 4 for that day and the branch also
+   added a 4, the branch's entry becomes 5. Commit the renumbering, then push
+   it with `scripts/ship.ps1` (not major).

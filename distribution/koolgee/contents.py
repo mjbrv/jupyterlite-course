@@ -35,7 +35,7 @@ class CourseFilesHandler(AuthenticatedFileHandler):
 
 
 class CourseContentsManager(AsyncLargeFileManager):
-    """File manager used by Course Lab."""
+    """File manager used by koolGee."""
 
     @default("allow_hidden")
     def _allow_hidden_default(self):
@@ -69,7 +69,7 @@ class CourseContentsManager(AsyncLargeFileManager):
         if self.is_blocked(self._get_os_path(path)):
             name = path.strip("/").rsplit("/", 1)[-1]
             raise web.HTTPError(
-                400, f"Course Lab hides {name!r}, so it can't be saved under that name."
+                400, f"koolGee hides {name!r}, so it can't be saved under that name."
             )
 
     def should_list(self, name):

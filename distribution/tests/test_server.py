@@ -9,7 +9,7 @@ pytest_plugins = ["pytest_jupyter.jupyter_server"]
 def jp_server_config():
     return {
         "ServerApp": {
-            "contents_manager_class": "course_lab.contents.CourseContentsManager"
+            "contents_manager_class": "koolgee.contents.CourseContentsManager"
         }
     }
 

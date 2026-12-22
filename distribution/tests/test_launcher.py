@@ -1,13 +1,13 @@
-"""The arguments `course-lab` passes on to JupyterLab."""
+"""The arguments `koolgee` passes on to JupyterLab."""
 import sys
 
 import jupyterlab.labapp
 import pytest
 
-from course_lab.__main__ import main
+from koolgee.__main__ import main
 
 COURSE_ARGS = [
-    "--ServerApp.contents_manager_class=course_lab.contents.CourseContentsManager",
+    "--ServerApp.contents_manager_class=koolgee.contents.CourseContentsManager",
     "--ContentsManager.allow_hidden=True",
 ]
 
@@ -16,7 +16,7 @@ COURSE_ARGS = [
 def launch(monkeypatch):
     def run(*args):
         received = []
-        monkeypatch.setattr(sys, "argv", ["course-lab", *args])
+        monkeypatch.setattr(sys, "argv", ["koolgee", *args])
         monkeypatch.setattr(jupyterlab.labapp, "main", received.append)
         with pytest.raises(SystemExit):
             main()

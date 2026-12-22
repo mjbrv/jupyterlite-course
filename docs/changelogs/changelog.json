@@ -44,6 +44,15 @@
                            "summary":  "markdown preview review fixes",
                            "description":  "Fixes from code review: the file browser previews the right-clicked file in a multi-selection, the preview opens beside the clicked tab in split layouts, and the command palette entry opens a tab instead of a split.",
                            "file":  "docs/changelogs/2026-12-21/5. markdown-preview-review-fixes-2026-12-21-1512.md"
+                       },
+                       {
+                           "counter":  6,
+                           "time":  "15:14",
+                           "branch":  "rename-to-koolgee",
+                           "commit":  "29b79df",
+                           "summary":  "rename to koolGee",
+                           "description":  "Renames the product from Course Lab to koolGee: display name, theme labels, and the koolgee package and command.",
+                           "file":  "docs/changelogs/2026-12-21/6. rename-to-koolgee-2026-12-21-1514.md"
                        }
                    ]
 }
