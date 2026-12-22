@@ -63,11 +63,16 @@ def test_buttons_left_off_the_notebook_toolbar_exist_in_jupyterlab():
     assert set(left_off) <= names
 
 
-def test_requires_the_extension_version_in_this_repository():
-    """The default themes exist only from this extension version on."""
+def test_koolgee_and_the_course_kit_share_one_version():
+    """A release ships both at the same version, and koolgee pins that exact Course Kit,
+    so upgrading koolgee always brings the matching extension along."""
+    import re
+
     version = json.loads(
         (ROOT.parent / "extension/package.json").read_text(encoding="utf-8")
     )["version"]
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    init = (ROOT / "koolgee/__init__.py").read_text(encoding="utf-8")
 
-    assert f'"jupyterlab_course_kit>={version}"' in pyproject
+    assert f'"jupyterlab_course_kit=={version}"' in pyproject
+    assert re.search(r'^__version__ = "(.+)"$', init, re.M).group(1) == version

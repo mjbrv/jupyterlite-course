@@ -65,6 +65,8 @@ const server = spawn(
       JUPYTER_CONFIG_DIR: join(temp, 'config'),
       JUPYTER_RUNTIME_DIR: join(temp, 'runtime'),
       JUPYTERLAB_SETTINGS_DIR: join(temp, 'settings'),
+      // No "newer koolGee" notice: the tests must not depend on PyPI.
+      KOOLGEE_NO_UPDATE_CHECK: '1',
       JUPYTERLAB_WORKSPACES_DIR: join(temp, 'workspaces')
     }
   }

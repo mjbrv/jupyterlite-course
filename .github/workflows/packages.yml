@@ -1,0 +1,116 @@
+name: Packages
+
+# Builds what a koolGee release ships (the two wheels and sdists, and the Windows
+# installer), then installs each kind on a clean Windows machine and checks that koolGee
+# starts. Run by checks.yml for every pull request, and by release.yml, which publishes
+# the "wheels" and "installer" artifacts made here.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: Wheels
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install build tools
+        run: pip install "jupyterlab>=4.7,<5" build twine
+
+      - name: Build the Course Kit extension
+        working-directory: extension
+        run: |
+          jlpm install
+          jlpm build
+
+      - name: Build the packages
+        run: |
+          python -m build --outdir dist extension
+          python -m build --outdir dist distribution
+          twine check --strict dist/*
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels
+          path: dist/*
+          if-no-files-found: error
+
+  installer:
+    name: Windows installer and install checks
+    needs: wheels
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build the installer
+        run: ./scripts/build-installer.ps1 -Wheels dist -Out installer
+
+      - name: Install it the way a user would, and check it
+        run: |
+          $version = ((Get-ChildItem dist/koolgee-*.whl).Name -split '-')[1]
+          $dir = Join-Path $env:RUNNER_TEMP 'koolGee'
+          $setup = (Get-ChildItem installer/koolGee-Setup-*.exe).FullName
+          Start-Process $setup -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir"
+          ./scripts/smoke-test-install.ps1 -Python "$dir\python\python.exe" -Version $version -Channel installer
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'koolGee.lnk'
+          if (-not (Test-Path $shortcut)) { throw "No Start-menu shortcut at $shortcut" }
+          Start-Process "$dir\unins000.exe" -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          # The uninstaller restarts itself from a temporary copy and returns at once,
+          # so wait for it to finish removing koolGee.
+          for ($i = 0; $i -lt 120 -and ((Test-Path "$dir\python") -or (Test-Path $shortcut)); $i++) {
+            Start-Sleep -Milliseconds 500
+          }
+          if (Test-Path "$dir\python") { throw 'Uninstalling left koolGee behind' }
+          if (Test-Path $shortcut) { throw 'Uninstalling left the Start-menu shortcut' }
+
+      - name: Install with pip, and check it
+        run: |
+          python -m venv "$env:RUNNER_TEMP\pip-env"
+          $py = "$env:RUNNER_TEMP\pip-env\Scripts\python.exe"
+          & $py -m pip install --quiet (Get-ChildItem dist/jupyterlab_course_kit-*.whl).FullName "$((Get-ChildItem dist/koolgee-*.whl).FullName)[desktop]"
+          ./scripts/smoke-test-install.ps1 -Python $py -Channel pip
+
+      - name: Install with uv tool, and check it
+        run: |
+          # A requirement's direct reference is a URL, so the wheel is given as a file:// URI.
+          $kit = (Get-ChildItem dist/jupyterlab_course_kit-*.whl).FullName
+          $app = ([System.Uri](Get-ChildItem dist/koolgee-*.whl).FullName).AbsoluteUri
+          uv tool install --with $kit "koolgee[desktop] @ $app"
+          $py = Join-Path (uv tool dir) 'koolgee\Scripts\python.exe'
+          ./scripts/smoke-test-install.ps1 -Python $py -Channel uv-tool
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: installer/koolGee-Setup-*.exe
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 {
   "name": "jupyterlab-course-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Course kit for JupyterLab / JupyterLite: a play button on each cell for narration audio, plus a course theme.",
   "keywords": [
     "jupyter",
@@ -11,6 +11,11 @@
     "audio"
   ],
   "license": "BSD-3-Clause",
+  "homepage": "https://github.com/mjbrv/koolgee",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mjbrv/koolgee.git"
+  },
   "files": [
     "lib/**/*.{d.ts,js,js.map}",
     "style/**/*.{css,js}",

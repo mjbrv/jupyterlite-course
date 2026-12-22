@@ -13,3 +13,7 @@ ui-tests/node_modules/
 ui-tests/.tmp/
 ui-tests/test-results/
 ui-tests/playwright-report/
+
+# Packages and the Windows installer (scripts/build-installer.ps1)
+build/
+dist/

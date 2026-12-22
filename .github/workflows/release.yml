@@ -1,0 +1,127 @@
+name: Release
+
+# Pushing a tag such as v0.3.0 releases that version:
+#   1. the tag must match the version in the code (see docs/RELEASING.md),
+#   2. every check must pass, and the packages are built and install-tested (checks.yml),
+#   3. both packages go to PyPI (`pip install koolgee`, `uv tool install koolgee`),
+#   4. a GitHub Release is made with the Windows installer, the wheels and the sdists.
+# Run it by hand (Actions → Release → Run workflow) to try the whole thing on TestPyPI first.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: "Publish to TestPyPI (test.pypi.org) instead of making a release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Tag matches the code
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare versions
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          python - <<'EOF'
+          import json, os, re, sys
+          init = open("distribution/koolgee/__init__.py", encoding="utf-8").read()
+          app = re.search(r'^__version__ = "(.+)"$', init, re.M).group(1)
+          kit = json.load(open("extension/package.json", encoding="utf-8"))["version"]
+          pin = re.search(r'"jupyterlab_course_kit==(.+?)"',
+                          open("distribution/pyproject.toml", encoding="utf-8").read()).group(1)
+          tag = os.environ["TAG"]
+          print(f"tag={tag!r} koolgee={app} course-kit={kit} pin={pin}")
+          problems = []
+          if not app == kit == pin:
+              problems.append("koolgee, the Course Kit and the pin in distribution/pyproject.toml differ")
+          if tag and tag != f"v{app}":
+              problems.append(f"the tag {tag} is not v{app}")
+          if problems:
+              sys.exit("; ".join(problems))
+          EOF
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/checks.yml
+
+  testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi
+    needs: checks
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/koolgee/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  pypi:
+    name: Publish to PyPI
+    # Only a pushed tag publishes: a manual run started from a tag is a rehearsal too.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: checks
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/koolgee/
+    permissions:
+      # PyPI trusted publishing: PyPI trusts this workflow; no token is stored anywhere.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: pypi
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="## Install koolGee ${TAG#v}
+
+          - **Windows app:** download \`koolGee-Setup-${TAG#v}.exe\` below and run it.
+            Windows may say \"Windows protected your PC\" the first time: choose **More info**, then **Run anyway**.
+          - **pip:** \`pip install koolgee\`
+          - **uv:** \`uv tool install koolgee\`
+
+          Already installed? Run the new installer, or \`koolgee update\`."
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "koolGee ${TAG#v}" --notes "$notes" --generate-notes
