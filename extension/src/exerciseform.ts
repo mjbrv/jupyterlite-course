@@ -54,7 +54,7 @@ export class ExerciseForm extends Widget {
   private inputs = new Map<IField['key'], HTMLTextAreaElement>();
   private useCurrent: HTMLInputElement;
   /** The starting code kept when the box is not ticked. */
-  private previous: string;
+  private previous: string | null;
 
   /**
    * @param current The exercise being edited, or null for a new one.
@@ -109,7 +109,7 @@ export class ExerciseForm extends Widget {
       document.createTextNode(" Use the cell's code now as the starting code (Reset puts it back)")
     );
     this.node.append(starter);
-    this.previous = current?.starter ?? cellSource;
+    this.previous = current ? current.starter : cellSource;
   }
 
   getValue(): IExercise {

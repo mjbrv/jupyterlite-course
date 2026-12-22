@@ -1,5 +1,6 @@
 import {
   doneLabel,
+  exerciseKeys,
   feedback,
   hintButtonLabel,
   IExercise,
@@ -40,8 +41,13 @@ describe('readExercise and writeExercise', () => {
       hints: ['a', 'b'],
       check: '',
       solution: '',
-      starter: ''
+      starter: null
     });
+  });
+
+  it('keeps "no starting code" apart from an empty one', () => {
+    expect(readExercise({ exercise: { starter: '' } })?.starter).toBe('');
+    expect(writeExercise({ ...EX, starter: null })).not.toHaveProperty('starter');
   });
 
   it('leaves empty parts out of the metadata but keeps the starter', () => {
@@ -93,6 +99,10 @@ describe('feedback', () => {
 
   it('does not count a missing kernel or a stop as a try', () => {
     expect(feedback({ kind: 'no-kernel' }).counts).toBe(false);
+    expect(feedback({ kind: 'busy' }).counts).toBe(false);
+    const other = feedback({ kind: 'not-python', language: 'javascript' });
+    expect(other).toMatchObject({ solved: false, counts: false });
+    expect(other.message).toContain('runs javascript');
     expect(feedback({ kind: 'fail', ename: 'KeyboardInterrupt', evalue: '' }).counts).toBe(false);
     expect(feedback({ kind: 'code-error' }).counts).toBe(true);
   });
@@ -135,6 +145,14 @@ describe('solved exercises', () => {
   it('follows a renamed notebook', () => {
     expect(moveSolved({ 'a.ipynb': ['x'] }, 'a.ipynb', 'b.ipynb')).toEqual({ 'b.ipynb': ['x'] });
     expect(moveSolved({ 'a.ipynb': ['x'] }, 'z.ipynb', 'b.ipynb')).toEqual({ 'a.ipynb': ['x'] });
+  });
+
+  it('keys exercises by what they ask, telling twins apart by order', () => {
+    const keys = exerciseKeys([EX, { ...EX, task: 'Other' }, EX]);
+    expect(keys[0]).toMatch(/^x[0-9a-z]+$/);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(`${keys[0]}-1`);
+    expect(exerciseKeys([EX])).toEqual([keys[0]]);
   });
 
   it('says how many are done', () => {

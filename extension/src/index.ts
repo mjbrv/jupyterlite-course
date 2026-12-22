@@ -124,6 +124,7 @@ import { buildCommandBar, SearchBox } from './commandbar';
 import {
   CheckOutcome,
   doneLabel,
+  exerciseKeys,
   feedback,
   hintButtonLabel,
   IExercise,
@@ -1182,6 +1183,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
     const exerciseStates = new WeakMap<Cell, IExerciseState>();
     const exerciseParts = new WeakMap<Cell, IExerciseParts>();
+    /** Each exercise's key in the solved record, from the last drawing. */
+    const exerciseKeyOf = new WeakMap<Cell, string>();
     const solvedKey = (): string => `koolgee:exercises:${courseKey()}`;
     let solved: SolvedStore = readSolved(loadJSON(solvedKey()));
 
@@ -1284,11 +1287,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
           removeExerciseParts(cell);
         }
       }
-      const done = exercises.filter(e => isSolved(solved, path, e.cell.model.id)).length;
+      const keys = exerciseKeys(exercises.map(e => e.ex));
+      exercises.forEach((e, i) => exerciseKeyOf.set(e.cell, keys[i]));
+      const done = keys.filter(key => isSolved(solved, path, key)).length;
       exercises.forEach(({ cell, ex }, i) => {
         const parts = partsOf(panel, cell);
         if (parts) {
-          drawExercise(cell, ex, parts, i + 1, exercises.length, done, path);
+          drawExercise(cell, ex, parts, i + 1, exercises.length, done, path, keys[i]);
         }
       });
     }
@@ -1300,19 +1305,27 @@ const plugin: JupyterFrontEndPlugin<void> = {
       number: number,
       total: number,
       done: number,
-      path: string
+      path: string,
+      key: string
     ): void {
       const st = exerciseState(cell);
-      const isDone = isSolved(solved, path, cell.model.id);
-      cell.node.classList.add('kg-ex-cell');
-      cell.node.classList.toggle('kg-ex-solved', isDone);
-      const state = isDone
-        ? 'solved'
-        : st.checking
-          ? 'checking'
-          : st.feedback && !st.feedback.solved
+      const isDone = isSolved(solved, path, key);
+      // The last check in this session says where it stands now; the stored
+      // record (progress, kept even if the code breaks later) says it otherwise.
+      // A wrong answer counts as a try; a missing kernel or a busy cell does not
+      // say anything about the answer, so those leave the status as it was.
+      const fb0 = st.feedback;
+      const state = st.checking
+        ? 'checking'
+        : fb0?.solved
+          ? 'solved'
+          : fb0?.counts
             ? 'notyet'
-            : 'new';
+            : isDone
+              ? 'solved'
+              : 'new';
+      cell.node.classList.add('kg-ex-cell');
+      cell.node.classList.toggle('kg-ex-solved', state === 'solved');
       const stateLabel = {
         solved: 'Solved',
         checking: 'Checking…',
@@ -1340,7 +1353,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
           ? '<button type="button" class="kg-ex-btn" data-act="solution">Show solution</button>'
           : '') +
         '<span class="kg-ex-spacer"></span>' +
-        '<button type="button" class="kg-ex-btn kg-ex-quiet" data-act="reset" title="Put the starting code back">Reset</button>' +
+        (ex.starter !== null
+          ? '<button type="button" class="kg-ex-btn kg-ex-quiet" data-act="reset" title="Put the starting code back">Reset</button>'
+          : '') +
         '</div>';
       for (let i = 0; i < Math.min(st.hints, ex.hints.length); i++) {
         html +=
@@ -1362,7 +1377,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
           '<button type="button" class="kg-ex-btn kg-ex-quiet" data-act="copy-solution">Copy</button></div>' +
           `<pre>${escapeHtml(ex.solution)}</pre></div>`;
       }
+      // Redrawing replaces the buttons; keep the keyboard on the one in use, or
+      // on Check answer when that one is gone (the last hint, the solution).
+      const active = document.activeElement as HTMLElement | null;
+      const had = parts.foot.node.contains(active) ? (active?.dataset.act ?? 'check') : null;
       parts.foot.node.innerHTML = html;
+      if (had) {
+        const next =
+          parts.foot.node.querySelector<HTMLButtonElement>(`button[data-act="${had}"]`) ??
+          parts.foot.node.querySelector<HTMLButtonElement>('button[data-act="check"]');
+        next?.focus();
+      }
     }
 
     function exerciseAction(panel: NotebookPanel, cell: Cell, act: string): void {
@@ -1395,7 +1420,16 @@ const plugin: JupyterFrontEndPlugin<void> = {
     /** Run the learner's code the usual way, then the check, quietly, in the same kernel. */
     async function checkExercise(panel: NotebookPanel, cell: Cell, ex: IExercise): Promise<void> {
       const st = exerciseState(cell);
-      if (st.checking || runs.get(cell)?.state === 'running') {
+      if (st.checking) {
+        return;
+      }
+      if (runs.get(cell)?.state === 'running') {
+        st.feedback = feedback({ kind: 'busy' });
+        renderExercises(panel);
+        return;
+      }
+      const index = panel.content.widgets.indexOf(cell);
+      if (index < 0) {
         return;
       }
       st.checking = true;
@@ -1403,16 +1437,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
       renderExercises(panel);
       let outcome: CheckOutcome;
       try {
-        const index = panel.content.widgets.indexOf(cell);
-        if (index < 0) {
-          return;
-        }
         panel.content.activeCellIndex = index;
         panel.content.deselectAll();
         const ran = await NotebookActions.run(panel.content, panel.sessionContext);
         const kernel = panel.sessionContext.session?.kernel;
+        const language = kernel
+          ? ((await kernel.info).language_info?.name ?? '').toLowerCase()
+          : '';
         if (!kernel) {
           outcome = { kind: 'no-kernel' };
+        } else if (language && !language.includes('python')) {
+          outcome = { kind: 'not-python', language: language };
         } else if (!ran) {
           const stopped = runs.get(cell)?.state === 'stopped';
           outcome = stopped
@@ -1447,16 +1482,21 @@ const plugin: JupyterFrontEndPlugin<void> = {
       if (fb.counts) {
         st.tries++;
       }
-      if (fb.solved) {
-        solved = setSolved(solved, panel.context.path, cell.model.id, true);
+      const key = exerciseKeyOf.get(cell);
+      if (fb.solved && key) {
+        solved = setSolved(solved, panel.context.path, key, true);
         saveSolved();
       }
       renderExercises(panel);
     }
 
     async function resetExercise(panel: NotebookPanel, cell: Cell, ex: IExercise): Promise<void> {
+      const starter = ex.starter;
+      if (starter === null) {
+        return;
+      }
       const source = cell.model.sharedModel.getSource();
-      if (source !== ex.starter) {
+      if (source !== starter) {
         const answer = await showDialog({
           title: 'Start this exercise over?',
           body: 'Your code in this cell is replaced by the starting code, and the exercise is no longer marked solved.',
@@ -1466,7 +1506,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
           return;
         }
       }
-      cell.model.sharedModel.setSource(ex.starter);
+      cell.model.sharedModel.setSource(starter);
       if (cell instanceof CodeCell) {
         cell.model.outputs.clear();
         cell.model.executionCount = null;
@@ -1474,8 +1514,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
       runs.delete(cell);
       renderRunBar(cell);
       exerciseStates.delete(cell);
-      solved = setSolved(solved, panel.context.path, cell.model.id, false);
-      saveSolved();
+      const key = exerciseKeyOf.get(cell);
+      if (key) {
+        solved = setSolved(solved, panel.context.path, key, false);
+        saveSolved();
+      }
       renderExercises(panel);
     }
 

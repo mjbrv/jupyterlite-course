@@ -12,13 +12,20 @@
  *       "hints": ["Python has a built-in that adds up a list.", "Try `sum(prices)`."],
  *       "check": "assert total == 15, f'total is {total}, it should be 15'",
  *       "solution": "prices = [4, 5, 3, 3]\ntotal = sum(prices)\nprint(total)",
- *       "starter": "prices = [4, 5, 3, 3]\ntotal = ___\nprint(total)"
+ *       "starter": "prices = [4, 5, 3, 3]\ntotal = ...\nprint(total)"
  *     }
  *   }
  *
  * The check runs in the kernel after the learner's code, so it sees the names
  * that code made. It passes when it raises nothing; an AssertionError's
- * message is shown to the learner as the reason.
+ * message is shown to the learner as the reason. Checks are Python, so they
+ * need a Python kernel.
+ *
+ * Use `...` as the blank in starting code, not `___`: in IPython `___` is a
+ * name that exists (the third-last result), so it would not fail.
+ *
+ * Without "starter" there is no starting code to go back to, and Reset is
+ * not offered.
  */
 
 export interface IExercise {
@@ -30,8 +37,8 @@ export interface IExercise {
   check: string;
   /** Shown after two tries that did not pass. May be empty. */
   solution: string;
-  /** The code Reset puts back. */
-  starter: string;
+  /** The code Reset puts back; null when none was stored. */
+  starter: string | null;
 }
 
 /** Tries before the solution is offered. */
@@ -59,7 +66,7 @@ export function readExercise(courseMeta: unknown): IExercise | null {
     hints,
     check: text(r.check),
     solution: text(r.solution),
-    starter: text(r.starter)
+    starter: typeof r.starter === 'string' ? r.starter : null
   };
 }
 
@@ -79,7 +86,9 @@ export function writeExercise(ex: IExercise): Record<string, unknown> {
   if (ex.solution.trim()) {
     out.solution = ex.solution.replace(/\s+$/, '');
   }
-  out.starter = ex.starter;
+  if (ex.starter !== null) {
+    out.starter = ex.starter;
+  }
   return out;
 }
 
@@ -123,6 +132,10 @@ export type CheckOutcome =
   | { kind: 'code-error' }
   /** No kernel to run in. */
   | { kind: 'no-kernel' }
+  /** The kernel is not Python, so the check cannot run in it. */
+  | { kind: 'not-python'; language: string }
+  /** The cell was already running when Check answer was pressed. */
+  | { kind: 'busy' }
   /** The check ran and raised nothing. */
   | { kind: 'pass' }
   /** The check raised this error. */
@@ -146,6 +159,20 @@ export function feedback(outcome: CheckOutcome): IFeedback {
         solved: false,
         counts: false,
         message: 'There is no kernel to run your code in. Start one from the top right, then check again.'
+      };
+    case 'not-python':
+      return {
+        solved: false,
+        counts: false,
+        message: `Checks are written in Python, but this notebook runs ${
+          outcome.language || 'another language'
+        }. Switch the kernel to Python to check your answer.`
+      };
+    case 'busy':
+      return {
+        solved: false,
+        counts: false,
+        message: 'This cell is still running. Wait for it to finish, then check again.'
       };
     case 'code-error':
       return {
@@ -251,6 +278,31 @@ export function moveSolved(store: SolvedStore, from: string, to: string): Solved
   const next = { ...store, [to]: [...new Set([...(store[to] ?? []), ...store[from]])] };
   delete next[from];
   return next;
+}
+
+/** A short, stable hash of some text (djb2), for keys. */
+function hash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) {
+    h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Keys for the solved record, one per exercise of a notebook, in order. They
+ * come from what each exercise asks, not from cell ids: notebooks saved in
+ * the older format (4.4) keep no ids, so theirs change on every load.
+ * Exercises that are exactly alike are told apart by their order.
+ */
+export function exerciseKeys(exercises: readonly IExercise[]): string[] {
+  const seen = new Map<string, number>();
+  return exercises.map(ex => {
+    const base = 'x' + hash([ex.task, ex.starter ?? '', ex.check].join('\u0000'));
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return n ? `${base}-${n}` : base;
+  });
 }
 
 /** "2 of 4 done", for the header of each exercise. */
