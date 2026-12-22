@@ -68,8 +68,12 @@ import {
 import { sideAction, sideHeight } from './cellside';
 import {
   ILessonInfo,
+  ILessonProgress,
+  IManifestLesson,
+  applyChange,
   courseTitle,
   lessonFromNotebook,
+  movePaths,
   naturalCompare,
   parseManifest,
   readStore,
@@ -77,7 +81,8 @@ import {
   searchFolder,
   setDone,
   summarize,
-  titleFromPath
+  titleFromPath,
+  withManifest
 } from './course';
 import { ICourseActions, ICourseView, renderHome, renderPanel } from './coursenav';
 import { LessonProgress } from './lessonprogress';
@@ -1999,11 +2004,12 @@ function courseKey(): string {
   return PageConfig.getOption('serverRoot') || PageConfig.getBaseUrl();
 }
 
+/** What is stored under `key`: null when nothing is, undefined when it can't be read. */
 function loadJSON(key: string): unknown {
   try {
     return JSON.parse(window.localStorage.getItem(key) ?? 'null');
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -2031,17 +2037,37 @@ const courseNav: JupyterFrontEndPlugin<void> = {
     let lessons: ILessonInfo[] = [];
     let manifestTitle: string | undefined;
     let fromManifest = false;
+    /** course.json's entries by path, for its title and minutes overrides. */
+    let manifestEntries = new Map<string, IManifestLesson>();
     let loading = true;
     let progress = readStore(loadJSON(progressKey));
     let current: string | undefined;
 
-    const saveProgress = () => {
+    /**
+     * Store the lessons in `paths` as this tab has them, on top of the latest
+     * stored copy: another tab may have saved progress in other lessons since.
+     */
+    const saveProgress = (...paths: string[]) => {
+      const raw = loadJSON(progressKey);
+      // Storage that can't be read keeps this tab's own copy.
+      let stored = raw === undefined ? progress : readStore(raw);
+      for (const path of paths) {
+        stored = applyChange(stored, path, progress[path]);
+      }
+      progress = stored;
       try {
         window.localStorage.setItem(progressKey, JSON.stringify(progress));
       } catch {
         // Storage full or blocked: progress lasts for this visit only.
       }
     };
+    // Progress saved in another tab shows here too.
+    window.addEventListener('storage', ev => {
+      if (ev.key === progressKey) {
+        progress = readStore(loadJSON(progressKey));
+        redraw();
+      }
+    });
 
     // ----- Drawing -----
     const panel = new Widget();
@@ -2066,7 +2092,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       open: (path, resume) => void openLesson(path, resume),
       setDone: (path, done) => {
         progress = setDone(progress, path, done, Date.now());
-        saveProgress();
+        saveProgress(path);
         redraw();
       },
       refresh: () => void discover(),
@@ -2150,7 +2176,11 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       return found.sort((a, b) => naturalCompare(a.path, b.path));
     }
 
-    async function fromCourseFile(): Promise<{ title?: string; lessons: ILessonInfo[] } | null> {
+    async function fromCourseFile(): Promise<{
+      title?: string;
+      lessons: ILessonInfo[];
+      entries: IManifestLesson[];
+    } | null> {
       let manifest;
       try {
         // Look before reading, so a folder without one logs no "not found".
@@ -2173,14 +2203,10 @@ const courseNav: JupyterFrontEndPlugin<void> = {
             path: entry.path,
             title: titleFromPath(entry.path)
           };
-          return {
-            ...info,
-            ...(entry.title ? { title: entry.title } : {}),
-            ...(entry.minutes ? { minutes: entry.minutes } : {})
-          };
+          return withManifest(info, entry);
         })
       );
-      return { title: manifest.title, lessons: listed };
+      return { title: manifest.title, lessons: listed, entries: manifest.lessons };
     }
 
     async function discover(): Promise<void> {
@@ -2192,6 +2218,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       }
       fromManifest = !!course;
       manifestTitle = course?.title;
+      manifestEntries = new Map((course?.entries ?? []).map(e => [e.path, e]));
       lessons = found;
       const first = loading;
       loading = false;
@@ -2214,10 +2241,12 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         return;
       }
       const mine = generation;
-      const info = await readLesson(path, fromManifest).catch(() => null);
+      const read = await readLesson(path, fromManifest).catch(() => null);
       if (mine !== generation) {
         return;
       }
+      // Keep course.json's own title and minutes for the lessons it lists.
+      const info = read && withManifest(read, manifestEntries.get(path));
       const rest = lessons.filter(l => l.path !== path);
       if (info) {
         rest.push(info);
@@ -2234,7 +2263,22 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         (p): p is string => !!p
       );
       const touchesCourse = paths.some(p => p === MANIFEST || p.endsWith('.ipynb'));
-      if (!touchesCourse) {
+      // A renamed or moved lesson, or folder of lessons, keeps its progress.
+      if (change.type === 'rename' && change.oldValue?.path && change.newValue?.path) {
+        const from = change.oldValue.path;
+        const to = change.newValue.path;
+        const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+        const old = Object.keys(progress).filter(p => under(p, from));
+        const moved = movePaths(progress, from, to);
+        if (moved !== progress) {
+          progress = moved;
+          const now = Object.keys(progress).filter(p => under(p, to));
+          saveProgress(...old, ...now);
+          redraw();
+        }
+      }
+      const isFolder = change.newValue?.type === 'directory' || change.oldValue?.type === 'directory';
+      if (!touchesCourse && !isFolder) {
         return;
       }
       if (change.type === 'save' && change.newValue?.path?.endsWith('.ipynb')) {
@@ -2285,8 +2329,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       const before = progress[path];
       const cell = scrolled || !before ? topCellIndex(nb) : before.cell;
       progress = recordVisit(progress, path, fraction, cell, Date.now());
-      const after = progress[path];
-      saveProgress();
+      const after: ILessonProgress = progress[path];
+      saveProgress(path);
       // Only redraw when something the views show has changed.
       if (
         !before ||

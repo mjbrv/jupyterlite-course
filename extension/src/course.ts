@@ -327,3 +327,59 @@ export function courseTitle(manifestTitle: string | undefined, serverRoot: strin
     ? titleFromPath(folder)
     : 'Your course';
 }
+
+/**
+ * Put one lesson's progress (or its removal, for `undefined`) onto the latest
+ * stored copy. Each browser tab writes only what it changed, so two tabs on
+ * the same course do not undo each other's progress.
+ */
+export function applyChange(
+  stored: ProgressStore,
+  path: string,
+  entry: ILessonProgress | undefined
+): ProgressStore {
+  const next = { ...stored };
+  if (entry) {
+    next[path] = entry;
+  } else {
+    delete next[path];
+  }
+  return next;
+}
+
+/**
+ * Carry progress over a rename or move: the entry for `from` (a notebook) or
+ * for every path under it (a folder) moves to the same place under `to`.
+ * Returns the store unchanged when nothing was under `from`.
+ */
+export function movePaths(store: ProgressStore, from: string, to: string): ProgressStore {
+  if (!from || !to || from === to) {
+    return store;
+  }
+  let moved = false;
+  const next: ProgressStore = {};
+  for (const [path, value] of Object.entries(store)) {
+    if (path === from) {
+      next[to] = value;
+      moved = true;
+    } else if (path.startsWith(`${from}/`)) {
+      next[to + path.slice(from.length)] = value;
+      moved = true;
+    } else if (!(path in next)) {
+      next[path] = value;
+    }
+  }
+  return moved ? next : store;
+}
+
+/** A lesson with course.json's own title and minutes laid over what the notebook says. */
+export function withManifest(info: ILessonInfo, entry: IManifestLesson | undefined): ILessonInfo {
+  if (!entry) {
+    return info;
+  }
+  return {
+    ...info,
+    ...(entry.title ? { title: entry.title } : {}),
+    ...(entry.minutes ? { minutes: entry.minutes } : {})
+  };
+}

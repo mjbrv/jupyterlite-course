@@ -1,5 +1,8 @@
 import {
   DONE_AT,
+  applyChange,
+  movePaths,
+  withManifest,
   ILessonInfo,
   courseTitle,
   durationLabel,
@@ -198,5 +201,55 @@ describe('wording', () => {
     expect(searchFolder('.ipynb_checkpoints')).toBe(false);
     expect(searchFolder('node_modules')).toBe(false);
     expect(searchFolder('_build')).toBe(false);
+  });
+});
+
+describe('applyChange', () => {
+  const entry = { fraction: 0.5, cell: 2, seen: 1, done: false };
+
+  it('writes one lesson onto what another tab stored', () => {
+    const stored = { other: { fraction: 1, cell: 9, seen: 5, done: true } };
+    expect(applyChange(stored, 'mine', entry)).toEqual({ ...stored, mine: entry });
+    expect(stored).not.toHaveProperty('mine');
+  });
+
+  it('removes a lesson that was unmarked', () => {
+    expect(applyChange({ a: entry, b: entry }, 'a', undefined)).toEqual({ b: entry });
+  });
+});
+
+describe('movePaths', () => {
+  const p = (cell: number) => ({ fraction: 0.5, cell, seen: 1, done: false });
+
+  it('moves a renamed notebook', () => {
+    expect(movePaths({ 'a.ipynb': p(1), 'b.ipynb': p(2) }, 'a.ipynb', 'c.ipynb')).toEqual({
+      'c.ipynb': p(1),
+      'b.ipynb': p(2)
+    });
+  });
+
+  it('moves everything under a renamed folder, and only that', () => {
+    expect(
+      movePaths({ 'l/1.ipynb': p(1), 'l/x/2.ipynb': p(2), 'lx/3.ipynb': p(3) }, 'l', 'lessons')
+    ).toEqual({ 'lessons/1.ipynb': p(1), 'lessons/x/2.ipynb': p(2), 'lx/3.ipynb': p(3) });
+  });
+
+  it('leaves the store alone when nothing moves', () => {
+    const store = { 'a.ipynb': p(1) };
+    expect(movePaths(store, 'b.ipynb', 'c.ipynb')).toBe(store);
+    expect(movePaths(store, 'a.ipynb', 'a.ipynb')).toBe(store);
+  });
+});
+
+describe('withManifest', () => {
+  it("lays course.json's title and minutes over the notebook's", () => {
+    const info = { path: 'a', title: 'From heading', minutes: 5 };
+    expect(withManifest(info, { path: 'a', title: 'Warm-up' })).toEqual({
+      path: 'a',
+      title: 'Warm-up',
+      minutes: 5
+    });
+    expect(withManifest(info, { path: 'a', minutes: 30 }).minutes).toBe(30);
+    expect(withManifest(info, undefined)).toBe(info);
   });
 });
