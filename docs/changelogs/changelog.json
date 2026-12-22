@@ -127,6 +127,15 @@
                            "summary":  "Release 0.3.1 smaller sdist",
                            "description":  "The Course Kit's source archive no longer includes the CI's yarn cache (PyPI refused it at 115 MB), CI fails on release files over 20 MB, and both packages move to 0.3.1.",
                            "file":  "docs/changelogs/2026-12-22/2. release-0-3-1-smaller-sdist-2026-12-22-0045.md"
+                       },
+                       {
+                           "counter":  3,
+                           "time":  "01:06",
+                           "branch":  "exercise-cells",
+                           "commit":  "94c5ed7",
+                           "summary":  "Exercise cells with checks",
+                           "description":  "Code cells can be Try it exercises with a task, hints, a Python check run in the kernel, the solution after two tries and Reset; authors set them up from the right-click menu.",
+                           "file":  "docs/changelogs/2026-12-22/3. exercise-cells-with-checks-2026-12-22-0106.md"
                        }
                    ]
 }

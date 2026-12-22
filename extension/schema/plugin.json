@@ -9,6 +9,8 @@
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
       { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
       { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },
+      { "command": "course-kit:exercise-edit", "selector": ".jp-CodeCell", "rank": 22.5 },
+      { "command": "course-kit:exercise-remove", "selector": ".jp-CodeCell", "rank": 22.6 },
       { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 },
       { "command": "course-kit:show-progress", "selector": ".jp-Notebook", "rank": 24 },
       { "command": "course-kit:lesson-done", "selector": "[data-kg-lesson]", "rank": 0 },
