@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "jupyterlab>=4.7,<5",
     # Pinned exactly, so upgrading koolgee always upgrades the Course Kit with it.
-    "jupyterlab_course_kit==0.3.0",
+    "jupyterlab_course_kit==0.3.1",
 ]
 
 [project.optional-dependencies]

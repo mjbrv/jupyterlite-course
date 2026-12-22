@@ -24,7 +24,8 @@ fields = ["description", "authors", "urls", "keywords"]
 
 [tool.hatch.build.targets.sdist]
 artifacts = ["jupyterlab_course_kit/labextension"]
-exclude = [".github", "node_modules"]
+# .yarn holds the package cache (100+ MB in CI) and lib/ is compiled output: neither is source.
+exclude = [".github", "node_modules", ".yarn", "lib", "tsconfig.tsbuildinfo"]
 
 [tool.hatch.build.targets.wheel.shared-data]
 "jupyterlab_course_kit/labextension" = "share/jupyter/labextensions/jupyterlab-course-kit"
