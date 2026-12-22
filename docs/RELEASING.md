@@ -19,14 +19,18 @@ stored anywhere. Set it up once, for each of the two packages, while signed in t
    | Owner | `mjbrv` | `mjbrv` |
    | Repository name | `koolgee` | `koolgee` |
    | Workflow name | `release.yml` | `release.yml` |
-   | Environment name | `pypi` | `pypi` |
+   | Environment name | `pypi` | `pypi-course-kit` |
 
-3. In the GitHub repository, **Settings → Environments → New environment**, named `pypi`.
-   Adding yourself under *Required reviewers* makes every release wait for your click before
-   anything is uploaded.
+   The environments differ because PyPI accepts only one pending publisher for the same
+   repository, workflow and environment. The workflow publishes each package from its own job.
 
-To rehearse on [TestPyPI](https://test.pypi.org) first, do the same there (environment `testpypi`),
-then run **Actions → Release → Run workflow**. It builds and tests everything and uploads to
+3. In the GitHub repository, **Settings → Environments → New environment**, twice: `pypi` and
+   `pypi-course-kit`. Adding yourself under *Required reviewers* makes every release wait for
+   your click before anything is uploaded.
+
+To rehearse on [TestPyPI](https://test.pypi.org) first, do the same there
+with environments `testpypi` (koolgee) and `testpypi-course-kit`, then run
+**Actions → Release → Run workflow**. It builds and tests everything and uploads to
 TestPyPI only; it makes no tag and no GitHub Release. Try it with
 `pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ koolgee`.
 

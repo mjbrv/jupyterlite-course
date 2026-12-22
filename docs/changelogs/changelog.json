@@ -108,5 +108,16 @@
                            "description":  "Error outputs get a plain-language explanation with the cell line and a folded traceback; the Run status names the error line and spins while running; outputs get a Copy button.",
                            "file":  "docs/changelogs/2026-12-21/12. friendlier-errors-and-run-header-2026-12-21-2333.md"
                        }
+                   ],
+    "2026-12-22":  [
+                       {
+                           "counter":  1,
+                           "time":  "00:27",
+                           "branch":  "pypi-kit-environment",
+                           "commit":  "c72c731",
+                           "summary":  "Separate PyPI publishing environments",
+                           "description":  "The Course Kit now publishes from its own pypi-course-kit environment and job, before koolgee, because PyPI allows one pending publisher per repository, workflow and environment.",
+                           "file":  "docs/changelogs/2026-12-22/1. separate-pypi-publishing-environments-2026-12-22-0027.md"
+                       }
                    ]
 }
