@@ -71,6 +71,15 @@
                            "summary":  "Command bar and Simple mode",
                            "description":  "A command bar (menu, course and lesson breadcrumb, Ctrl K search over lessons, files and commands) and a Simple/Full mode toggle that hides tools learners do not need.",
                            "file":  "docs/changelogs/2026-12-21/8. command-bar-and-simple-mode-2026-12-21-2131.md"
+                       },
+                       {
+                           "counter":  9,
+                           "time":  "23:33",
+                           "branch":  "cell-run-header",
+                           "commit":  "0d7984d",
+                           "summary":  "Friendlier errors and run header",
+                           "description":  "Error outputs get a plain-language explanation with the cell line and a folded traceback; the Run status names the error line and spins while running; outputs get a Copy button.",
+                           "file":  "docs/changelogs/2026-12-21/9. friendlier-errors-and-run-header-2026-12-21-2333.md"
                        }
                    ]
 }
