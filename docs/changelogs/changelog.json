@@ -65,21 +65,30 @@
                        },
                        {
                            "counter":  8,
+                           "time":  "21:31",
+                           "branch":  "command-bar-simple-mode",
+                           "commit":  "f7a8861",
+                           "summary":  "Command bar and Simple mode",
+                           "description":  "A command bar (menu, course and lesson breadcrumb, Ctrl K search over lessons, files and commands) and a Simple/Full mode toggle that hides tools learners do not need.",
+                           "file":  "docs/changelogs/2026-12-21/8. command-bar-and-simple-mode-2026-12-21-2131.md"
+                       },
+                       {
+                           "counter":  9,
                            "time":  "23:02",
                            "branch":  "release-and-installers",
                            "commit":  "fa33ade",
                            "summary":  "koolGee releases and installer",
                            "description":  "Release workflow to PyPI and GitHub Releases, a Windows desktop app and installer with bundled Python, koolgee update and an in-app update notice, so people can install koolGee in one step.",
-                           "file":  "docs/changelogs/2026-12-21/8. koolgee-releases-and-installer-2026-12-21-2302.md"
+                           "file":  "docs/changelogs/2026-12-21/9. koolgee-releases-and-installer-2026-12-21-2302.md"
                        },
                        {
-                           "counter":  9,
+                           "counter":  10,
                            "time":  "23:14",
                            "branch":  "release-and-installers",
                            "commit":  "56bdb98",
                            "summary":  "koolGee release review fixes",
                            "description":  "Fixes from the code review: the update notice now shows, the desktop app keeps lesson progress across restarts and guards unsaved work, releases only publish from a pushed tag, and the CI install checks are reliable.",
-                           "file":  "docs/changelogs/2026-12-21/9. koolgee-release-review-fixes-2026-12-21-2314.md"
+                           "file":  "docs/changelogs/2026-12-21/10. koolgee-release-review-fixes-2026-12-21-2314.md"
                        }
                    ]
 }
