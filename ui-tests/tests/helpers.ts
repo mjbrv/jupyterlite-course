@@ -8,7 +8,7 @@ import { expect, Page } from '@playwright/test';
  */
 export async function showFileBrowser(page: Page): Promise<void> {
   await expect(page.locator('.kg-lesson-button').first()).toBeAttached();
-  const tab = page.getByRole('tab', { name: /File Browser/ });
+  const tab = page.locator('.jp-SideBar .lm-TabBar-tab[data-id="filebrowser"]');
   if ((await tab.getAttribute('aria-selected')) !== 'true') {
     await tab.click();
   }

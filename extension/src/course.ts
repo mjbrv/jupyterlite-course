@@ -39,8 +39,6 @@ export type ProgressStore = Record<string, ILessonProgress>;
 
 export type LessonStatus = 'done' | 'started' | 'new';
 
-/** A lesson counts as read once the learner has scrolled this close to its end. */
-export const DONE_AT = 0.97;
 
 /** Folders never searched for lessons. */
 const SKIP_DIRS = /^(\.|_|node_modules$|__pycache__$|site-packages$)/;
@@ -177,7 +175,8 @@ export function lessonStatus(progress: ILessonProgress | undefined): LessonStatu
 /**
  * Note a visit to a lesson: how far down it the learner is now and which cell
  * is at the top. The furthest point is kept, so scrolling back up does not
- * undo progress, and reaching the end marks the lesson done.
+ * undo progress. Reaching the end does not mark the lesson done: the learner
+ * does that with the button at the end of the lesson (see lessonend.ts).
  */
 export function recordVisit(
   store: ProgressStore,
@@ -195,12 +194,15 @@ export function recordVisit(
       fraction: furthest,
       cell: Math.max(0, Math.floor(cell) || 0),
       seen: now,
-      done: (before?.done ?? false) || furthest >= DONE_AT
+      done: before?.done ?? false
     }
   };
 }
 
-/** Mark a lesson done or not done by hand. Not done starts it over. */
+/**
+ * Mark a lesson done or not done by hand. Not done keeps how far the learner
+ * read and where they were, so an undo never loses their place.
+ */
 export function setDone(
   store: ProgressStore,
   path: string,
@@ -209,9 +211,7 @@ export function setDone(
 ): ProgressStore {
   const before = store[path];
   if (!done) {
-    const rest = { ...store };
-    delete rest[path];
-    return rest;
+    return before ? { ...store, [path]: { ...before, seen: now, done: false } } : store;
   }
   return {
     ...store,

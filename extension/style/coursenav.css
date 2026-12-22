@@ -369,3 +369,83 @@
 .kg-has-home .jp-Launcher-cwd {
   display: none;
 }
+
+/* ---------- "Mark lesson complete" at the end of a lesson ---------- */
+.kg-lesson-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 32px auto 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 14px;
+  background: var(--jp-layout-color1);
+  font-family: var(--jp-ui-font-family);
+  text-align: center;
+}
+
+.kg-lesson-end[data-done='true'] {
+  border-color: color-mix(in srgb, var(--jp-success-color1) 45%, transparent);
+  background: color-mix(in srgb, var(--jp-success-color1) 7%, var(--jp-layout-color1));
+}
+
+.kg-end-text {
+  margin: 0;
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-end-title {
+  margin: 0;
+  font-size: var(--jp-ui-font-size3);
+  font-weight: 600;
+  color: var(--jp-ui-font-color0);
+}
+
+.kg-end-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.kg-end-primary {
+  max-width: 100%;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: var(--jp-ui-font-size1);
+  font-weight: 600;
+  color: #fff;
+  background: var(--course-accent, var(--jp-brand-color1));
+}
+
+.kg-end-primary:hover {
+  filter: brightness(1.1);
+}
+
+.kg-end-undo {
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+  text-decoration: underline;
+}
+
+.kg-end-primary:focus-visible,
+.kg-end-undo:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}

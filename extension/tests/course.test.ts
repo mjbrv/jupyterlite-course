@@ -1,5 +1,4 @@
 import {
-  DONE_AT,
   applyChange,
   movePaths,
   withManifest,
@@ -92,14 +91,15 @@ describe('parseManifest', () => {
 });
 
 describe('progress', () => {
-  it('keeps the furthest point and marks the lesson done at the end', () => {
+  it('keeps the furthest point, and reaching the end does not mark it done', () => {
     let store = recordVisit({}, 'a', 0.5, 7, 100);
     expect(store.a).toEqual({ fraction: 0.5, cell: 7, seen: 100, done: false });
     store = recordVisit(store, 'a', 0.2, 2, 200);
     expect(store.a).toEqual({ fraction: 0.5, cell: 2, seen: 200, done: false });
-    store = recordVisit(store, 'a', DONE_AT, 30, 300);
-    expect(store.a.done).toBe(true);
-    // Scrolling back up does not undo it.
+    store = recordVisit(store, 'a', 1, 30, 300);
+    expect(store.a).toEqual({ fraction: 1, cell: 30, seen: 300, done: false });
+    // Done by hand stays done when the learner scrolls back up.
+    store = setDone(store, 'a', true, 350);
     store = recordVisit(store, 'a', 0, 0, 400);
     expect(store.a.done).toBe(true);
   });
@@ -109,11 +109,14 @@ describe('progress', () => {
     expect(recordVisit({}, 'a', 5, 2.7, 1).a.fraction).toBe(1);
   });
 
-  it('marks done by hand, and not done starts over', () => {
-    let store = setDone({}, 'a', true, 5);
+  it('marks done by hand, and not done keeps the place', () => {
+    let store = recordVisit({}, 'a', 0.4, 7, 1);
+    store = setDone(store, 'a', true, 5);
     expect(lessonStatus(store.a)).toBe('done');
     store = setDone(store, 'a', false, 6);
-    expect(store.a).toBeUndefined();
+    expect(store.a).toEqual({ fraction: 1, cell: 7, seen: 6, done: false });
+    expect(lessonStatus(store.a)).toBe('started');
+    expect(setDone({}, 'b', false, 6)).toEqual({});
     expect(lessonStatus(undefined)).toBe('new');
     expect(lessonStatus(recordVisit({}, 'b', 0.1, 0, 1).b)).toBe('started');
   });
@@ -148,7 +151,7 @@ describe('summarize', () => {
   });
 
   it('carries on with the unfinished lesson seen most recently', () => {
-    let store = recordVisit({}, '1', 1, 0, 10);
+    let store = setDone({}, '1', true, 10);
     store = recordVisit(store, '3', 0.3, 4, 30);
     store = recordVisit(store, '2', 0.1, 1, 20);
     const s = summarize(lessons, store);
