@@ -5,7 +5,7 @@ in the sidebar. As a Jupyter server extension, koolgee also answers the app's
 "is there a newer version?" question (see `handlers.py`).
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 
 def _jupyter_server_extension_points():

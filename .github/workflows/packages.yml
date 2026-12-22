@@ -41,6 +41,9 @@ jobs:
           python -m build --outdir dist distribution
           twine check --strict dist/*
           ls -l dist
+          # PyPI refuses files over 100 MB; anything near that means build junk got packed.
+          big=$(find dist -type f -size +20M)
+          if [ -n "$big" ]; then echo "Too large for a release file: $big"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:

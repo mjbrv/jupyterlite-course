@@ -118,6 +118,15 @@
                            "summary":  "Separate PyPI publishing environments",
                            "description":  "The Course Kit now publishes from its own pypi-course-kit environment and job, before koolgee, because PyPI allows one pending publisher per repository, workflow and environment.",
                            "file":  "docs/changelogs/2026-12-22/1. separate-pypi-publishing-environments-2026-12-22-0027.md"
+                       },
+                       {
+                           "counter":  2,
+                           "time":  "00:45",
+                           "branch":  "release-0.3.1",
+                           "commit":  "012ee07",
+                           "summary":  "Release 0.3.1 smaller sdist",
+                           "description":  "The Course Kit's source archive no longer includes the CI's yarn cache (PyPI refused it at 115 MB), CI fails on release files over 20 MB, and both packages move to 0.3.1.",
+                           "file":  "docs/changelogs/2026-12-22/2. release-0-3-1-smaller-sdist-2026-12-22-0045.md"
                        }
                    ]
 }
