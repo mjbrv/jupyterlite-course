@@ -62,6 +62,15 @@
                            "summary":  "course home and lessons panel",
                            "description":  "Adds a course home at the top of the launcher (continue card, lesson cards with progress) and a Lessons sidebar panel; lessons come from course.json or the lesson marker, progress is kept per browser.",
                            "file":  "docs/changelogs/2026-12-21/7. course-home-and-lessons-panel-2026-12-21-2027.md"
+                       },
+                       {
+                           "counter":  8,
+                           "time":  "21:31",
+                           "branch":  "command-bar-simple-mode",
+                           "commit":  "f7a8861",
+                           "summary":  "Command bar and Simple mode",
+                           "description":  "A command bar (menu, course and lesson breadcrumb, Ctrl K search over lessons, files and commands) and a Simple/Full mode toggle that hides tools learners do not need.",
+                           "file":  "docs/changelogs/2026-12-21/8. command-bar-and-simple-mode-2026-12-21-2131.md"
                        }
                    ]
 }
