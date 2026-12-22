@@ -2,7 +2,13 @@
   "title": "Course Kit",
   "description": "Settings for the course kit (per-cell audio narration, the narration player bar, the lesson progress strip and the Run button on code cells).",
   "jupyter.lab.toolbars": {
-    "Notebook": [{ "name": "course-play-lesson", "rank": 41 }]
+    "Notebook": [
+      { "name": "course-run-all", "rank": 39 },
+      { "name": "course-play-lesson", "rank": 41 },
+      { "name": "course-restart", "rank": 42 },
+      { "name": "course-more", "rank": 43 },
+      { "name": "course-kernel-pill", "rank": 1001 }
+    ]
   },
   "jupyter.lab.menus": {
     "context": [

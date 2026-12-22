@@ -54,3 +54,89 @@ test('keeps the notebook toolbar slim', async ({ page }) => {
     page.locator('.lm-Menu-item', { hasText: 'Cut Cell' })
   ).toBeVisible();
 });
+
+test('shows a friendlier toolbar and plain status bar in Simple mode', async ({
+  page
+}) => {
+  await page.goto(`/lab/tree/player.ipynb?reset&token=${TOKEN}`);
+  await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
+    timeout: 60_000
+  });
+  const toolbar = page.locator('.jp-NotebookPanel-toolbar');
+  await expect(toolbar.locator('.kg-tb-runall')).toHaveText('Run all');
+  await expect(toolbar.locator('.kg-tb-restart')).toHaveText('Restart');
+  await expect(toolbar.locator('.kg-kernel-pill')).toHaveText('Python ready', {
+    timeout: 60_000
+  });
+  // The stock buttons and kernel name are hidden, not gone.
+  for (const name of ['save', 'run', 'interrupt', 'kernelName']) {
+    await expect(
+      toolbar.locator(`[data-jp-item-name="${name}"]`)
+    ).toBeHidden();
+  }
+
+  // The rest is in the ⋯ menu.
+  await toolbar.locator('.kg-tb-more').click();
+  await expect(
+    page.locator('.kg-tb-menu .lm-Menu-item', { hasText: 'Insert Cell Below' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Run all counts the code cells in the status bar.
+  const status = page.locator('.kg-plain-status');
+  await expect(status).toContainText(/0 of \d+ cells? run/);
+  await toolbar.locator('.kg-tb-runall').click();
+  await expect(status).toContainText(/(\d+) of \1 cells? run/, {
+    timeout: 60_000
+  });
+  await expect(
+    page.locator('.jp-StatusBar-Item[data-kg-status$=":kernel-status"]')
+  ).toBeHidden();
+});
+
+test('brings the stock toolbar back in Full mode', async ({ page }) => {
+  await page.goto(`/lab/tree/player.ipynb?reset&token=${TOKEN}`);
+  await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
+    timeout: 60_000
+  });
+  // Turn Simple mode off the way a learner would, from the ☰ menu.
+  await page.locator('.kg-cb-menu').click();
+  await page.locator('.lm-Menu-item', { hasText: 'Simple Mode' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-mode', 'full');
+  const toolbar = page.locator('.jp-NotebookPanel-toolbar');
+  await expect(toolbar.locator('.jp-Toolbar-kernelName')).toBeVisible();
+  await expect(toolbar.locator('.kg-tb-runall')).toBeHidden();
+  await expect(toolbar.locator('.kg-kernel-pill')).toBeHidden();
+  await expect(page.locator('.kg-plain-status')).toBeHidden();
+
+  // And back on from the View menu, where it lives in Full mode.
+  await page.locator('#jp-menu-panel .lm-MenuBar-itemLabel', { hasText: 'View' }).click();
+  await page.locator('.lm-Menu-item', { hasText: 'Simple Mode' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-mode', 'simple');
+  await expect(toolbar.locator('.kg-tb-runall')).toBeVisible();
+  await expect(toolbar.locator('.jp-Toolbar-kernelName')).toBeHidden();
+});
+
+test('keeps stock toolbar items hidden in the overflow popup', async ({
+  page
+}) => {
+  // Narrow enough that the toolbar's last items move to its ⋯ popup.
+  await page.setViewportSize({ width: 560, height: 800 });
+  await page.goto(`/lab/tree/player.ipynb?reset&token=${TOKEN}`);
+  await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
+    timeout: 60_000
+  });
+  await expect(page.locator('.kg-kernel-pill')).toHaveText('Python ready', {
+    timeout: 60_000
+  });
+  const opener = page.locator(
+    '.jp-NotebookPanel-toolbar .jp-Toolbar-responsive-opener'
+  );
+  await expect(opener).toBeVisible();
+  await opener.click();
+  const popup = page.locator('.jp-Toolbar-responsive-popup');
+  await expect(popup.locator('[data-jp-item-name="course-kernel-pill"]')).toBeVisible();
+  for (const name of ['kernelName', 'executionProgress']) {
+    await expect(popup.locator(`[data-jp-item-name="${name}"]`)).toBeHidden();
+  }
+});

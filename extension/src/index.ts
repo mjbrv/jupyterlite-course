@@ -121,6 +121,8 @@ import {
   updateNotice
 } from './updates';
 import { buildCommandBar, SearchBox } from './commandbar';
+import { addPlainStatus, IPlainStatus, notebookToolbar } from './notebookchrome';
+import { IStatusBar } from '@jupyterlab/statusbar';
 import {
   CheckOutcome,
   doneLabel,
@@ -2789,12 +2791,15 @@ const courseNav: JupyterFrontEndPlugin<void> = {
   description: 'The Lessons panel and the course home at the top of the launcher.',
   autoStart: true,
   requires: [INotebookTracker],
-  optional: [ILayoutRestorer],
+  optional: [ILayoutRestorer, IStatusBar],
   activate: (
     app: JupyterFrontEnd,
     tracker: INotebookTracker,
-    restorer: ILayoutRestorer | null
+    restorer: ILayoutRestorer | null,
+    statusBar: IStatusBar | null
   ) => {
+    /** Set once the command bar is built; see "The plain status bar" below. */
+    let plainStatus: IPlainStatus | null = null;
     const contents = app.serviceManager.contents;
     const progressKey = `koolgee:progress:${courseKey()}`;
     const shownKey = `koolgee:lessons-shown:${courseKey()}`;
@@ -3296,6 +3301,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       const isHome = !!w?.node.querySelector(':scope > .jp-Launcher, :scope.jp-Launcher');
       const path = w instanceof NotebookPanel ? w.context.path : undefined;
       const index = path ? lessons.findIndex(l => l.path === path) : -1;
+      plainStatus?.refresh();
       setCrumbs(
         crumbs(
           view().title,
@@ -3308,6 +3314,14 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       );
     }
     app.shell.add(bar, 'top', { rank: 150 });
+
+    // ----- The plain status bar: "Saved 10 s ago · Lesson 1 of 8 · …" -----
+    plainStatus = statusBar
+      ? addPlainStatus(app, tracker, statusBar, path => {
+          const i = lessons.findIndex(l => l.path === path);
+          return i >= 0 ? `Lesson ${i + 1} of ${lessons.length}` : undefined;
+        })
+      : null;
     app.shell.currentChanged?.connect(updateCrumbs);
 
     // ----- Search: lessons, files and commands -----
@@ -3545,5 +3559,6 @@ export default [
   markdownPreview,
   simpleMode,
   courseNav,
+  notebookToolbar,
   updateNoticePlugin
 ];

@@ -1,0 +1,163 @@
+/* ==========================================================================
+   Simple mode's notebook toolbar and status bar (see src/notebookchrome.ts).
+   Simple hides the stock buttons and status items and shows these; Full
+   mode shows the stock ones and hides these.
+
+   Items that do not fit a narrow toolbar move to its overflow popup, which
+   JupyterLab attaches to the page body, so the rules cover it too.
+   ========================================================================== */
+
+body[data-kg-mode='simple'] :is(.jp-NotebookPanel-toolbar, .jp-Toolbar-responsive-popup) .jp-Toolbar-item:is(
+  [data-jp-item-name='save'],
+  [data-jp-item-name='insert'],
+  [data-jp-item-name='cut'],
+  [data-jp-item-name='copy'],
+  [data-jp-item-name='paste'],
+  [data-jp-item-name='run'],
+  [data-jp-item-name='interrupt'],
+  [data-jp-item-name='restart'],
+  [data-jp-item-name='restart-and-run'],
+  [data-jp-item-name='kernelName'],
+  [data-jp-item-name='executionProgress']
+),
+body:not([data-kg-mode='simple']) :is(.jp-NotebookPanel-toolbar, .jp-Toolbar-responsive-popup) .jp-Toolbar-item:is(
+  [data-jp-item-name='course-run-all'],
+  [data-jp-item-name='course-restart'],
+  [data-jp-item-name='course-more'],
+  [data-jp-item-name='course-kernel-pill']
+) {
+  display: none !important;
+}
+
+/* ---------- Labelled buttons ----------
+   The toolbar stretches its items to full height and squares their corners;
+   the longer selector keeps these centred pills. */
+.kg-tb-btn,
+.jp-Toolbar > .kg-tb-btn.jp-Toolbar-item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  height: 24px;
+  margin: 0 2px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.kg-tb-btn:hover {
+  background: var(--jp-layout-color2);
+}
+
+.kg-tb-btn:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+.jp-Toolbar > .kg-tb-runall.jp-Toolbar-item {
+  margin-left: 6px;
+  border-color: var(--jp-border-color2);
+}
+
+.jp-Toolbar > .kg-tb-runall.kg-tb-stop.jp-Toolbar-item {
+  color: var(--jp-error-color1);
+  border-color: var(--jp-error-color2);
+}
+
+.jp-Toolbar > .kg-tb-more.jp-Toolbar-item {
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* ---------- Kernel pill ---------- */
+.jp-Toolbar > .kg-kernel-pill.jp-Toolbar-item {
+  margin-right: 6px;
+  padding: 0 10px 0 8px;
+  border-color: var(--jp-border-color2);
+  background: var(--jp-layout-color1);
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-kernel-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--jp-ui-font-color3);
+}
+
+.kg-kernel-pill[data-kind='ready'] .kg-kernel-dot {
+  background: var(--jp-success-color1);
+}
+
+.kg-kernel-pill[data-kind='busy'] .kg-kernel-dot,
+.kg-kernel-pill[data-kind='starting'] .kg-kernel-dot,
+.kg-kernel-pill[data-kind='restarting'] .kg-kernel-dot {
+  background: var(--jp-warn-color1);
+  animation: kg-kernel-pulse 1.2s ease-in-out infinite;
+}
+
+.jp-Toolbar > .kg-kernel-pill[data-kind='disconnected'].jp-Toolbar-item,
+.jp-Toolbar > .kg-kernel-pill[data-kind='none'].jp-Toolbar-item {
+  color: var(--jp-error-color1);
+  border-color: var(--jp-error-color2);
+}
+
+.kg-kernel-pill[data-kind='disconnected'] .kg-kernel-dot,
+.kg-kernel-pill[data-kind='none'] .kg-kernel-dot {
+  background: var(--jp-error-color1);
+}
+
+@keyframes kg-kernel-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-kernel-dot {
+    animation: none !important;
+  }
+}
+
+/* ---------- Plain status bar ---------- */
+.kg-plain-status {
+  padding: 0 8px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kg-plain-status:empty,
+body:not([data-kg-mode='simple']) .kg-plain-status {
+  display: none !important;
+}
+
+/* The stock status items the plain line stands in for. Notifications, uploads
+   and the log console stay. */
+body[data-kg-mode='simple'] .jp-StatusBar-Item:is(
+  [data-kg-status='@jupyterlab/apputils-extension:running-sessions-status'],
+  [data-kg-status='@jupyterlab/apputils-extension:kernel-status'],
+  [data-kg-status='@jupyterlab/docmanager-extension:saving-status'],
+  [data-kg-status='@jupyterlab/docmanager-extension:path-status'],
+  [data-kg-status='@jupyterlab/notebook-extension:mode-status'],
+  [data-kg-status='@jupyterlab/notebook-extension:trust-status'],
+  [data-kg-status='@jupyterlab/notebook-extension:cell-counter-status'],
+  [data-kg-status='@jupyterlab/codemirror-extension:line-col-status'],
+  [data-kg-status='@jupyterlab/fileeditor-extension:tab-space-status'],
+  [data-kg-status='@jupyterlab/fileeditor-extension:editor-syntax-status'],
+  [data-kg-status='@jupyterlab/application-extension:mode-switch']
+) {
+  display: none !important;
+}

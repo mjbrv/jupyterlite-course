@@ -92,7 +92,7 @@ async function expectOpensUnchanged(page: Page, notebook: string): Promise<void>
     { timeout: 60_000 }
   );
   await expect(
-    page.locator('.jp-Notebook-ExecutionIndicator[data-status="idle"]')
+    page.locator('.kg-kernel-pill[data-kind="ready"]')
   ).toBeVisible({ timeout: 60_000 });
   const tab = page.locator('.lm-TabBar-tab', { hasText: notebook });
   await expect(tab).toHaveClass(/lm-mod-current/);

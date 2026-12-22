@@ -136,6 +136,15 @@
                            "summary":  "Exercise cells with checks",
                            "description":  "Code cells can be Try it exercises with a task, hints, a Python check run in the kernel, the solution after two tries and Reset; authors set them up from the right-click menu.",
                            "file":  "docs/changelogs/2026-12-22/3. exercise-cells-with-checks-2026-12-22-0106.md"
+                       },
+                       {
+                           "counter":  4,
+                           "time":  "01:39",
+                           "branch":  "friendly-toolbar",
+                           "commit":  "7e5e859",
+                           "summary":  "Friendlier toolbar and status bar",
+                           "description":  "Simple mode gets labelled Run all/Stop and Restart buttons, a ⋯ menu and a kernel status pill on notebooks, and a plain status line (saved time, lesson, cells run); Full mode keeps the stock ones.",
+                           "file":  "docs/changelogs/2026-12-22/4. friendlier-toolbar-and-status-bar-2026-12-22-0139.md"
                        }
                    ]
 }
