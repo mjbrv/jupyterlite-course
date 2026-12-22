@@ -55,14 +55,21 @@ jobs:
     needs: version
     uses: ./.github/workflows/checks.yml
 
+  # Each package is published from its own job and GitHub environment, because PyPI
+  # accepts only one pending trusted publisher per repository, workflow and environment.
   testpypi:
-    name: Publish to TestPyPI
+    name: Publish ${{ matrix.package }} to TestPyPI
     if: github.event_name == 'workflow_dispatch' && inputs.testpypi
     needs: checks
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - { package: jupyterlab-course-kit, files: jupyterlab_course_kit-*, environment: testpypi-course-kit }
+          - { package: koolgee, files: koolgee-*, environment: testpypi }
     environment:
-      name: testpypi
-      url: https://test.pypi.org/project/koolgee/
+      name: ${{ matrix.environment }}
+      url: https://test.pypi.org/project/${{ matrix.package }}/
     permissions:
       id-token: write
     steps:
@@ -70,20 +77,24 @@ jobs:
         with:
           name: wheels
           path: dist
+      - name: Keep only ${{ matrix.package }}
+        run: mkdir upload && mv dist/${{ matrix.files }} upload/ && ls upload
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
+          packages-dir: upload/
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
 
-  pypi:
-    name: Publish to PyPI
+  # The Course Kit goes first: koolgee requires it, so a koolgee on PyPI always has its kit.
+  pypi-course-kit:
+    name: Publish jupyterlab-course-kit to PyPI
     # Only a pushed tag publishes: a manual run started from a tag is a rehearsal too.
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: checks
     runs-on: ubuntu-24.04
     environment:
-      name: pypi
-      url: https://pypi.org/project/koolgee/
+      name: pypi-course-kit
+      url: https://pypi.org/project/jupyterlab-course-kit/
     permissions:
       # PyPI trusted publishing: PyPI trusts this workflow; no token is stored anywhere.
       id-token: write
@@ -92,7 +103,32 @@ jobs:
         with:
           name: wheels
           path: dist
+      - name: Keep only the Course Kit
+        run: mkdir upload && mv dist/jupyterlab_course_kit-* upload/ && ls upload
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: upload/
+
+  pypi:
+    name: Publish koolgee to PyPI
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: pypi-course-kit
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/koolgee/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels
+          path: dist
+      - name: Keep only koolgee
+        run: mkdir upload && mv dist/koolgee-* upload/ && ls upload
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: upload/
 
   github-release:
     name: GitHub Release
