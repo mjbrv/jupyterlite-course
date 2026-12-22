@@ -4,19 +4,44 @@ build-backend = "hatchling.build"
 
 [project]
 name = "koolgee"
-version = "0.2.0"
-description = "JupyterLab with the Course Kit, custom branding and default settings."
+# The version lives in koolgee/__init__.py. A release keeps it, the Course Kit pin below
+# and extension/package.json the same; the release workflow refuses a tag that differs.
+dynamic = ["version"]
+description = "JupyterLab for courses: narrated lessons, a course home and a friendly theme."
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
 requires-python = ">=3.10"
+keywords = ["jupyter", "jupyterlab", "education", "course", "notebook"]
+classifiers = [
+    "Framework :: Jupyter",
+    "Framework :: Jupyter :: JupyterLab",
+    "Framework :: Jupyter :: JupyterLab :: 4",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: BSD License",
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
     "jupyterlab>=4.7,<5",
-    # 0.2.0 added the themes that overrides.json makes the default.
-    "jupyterlab_course_kit>=0.2.0",
+    # Pinned exactly, so upgrading koolgee always upgrades the Course Kit with it.
+    "jupyterlab_course_kit==0.3.0",
 ]
+
+[project.optional-dependencies]
+# The desktop app window (`koolgee-desktop`). The Windows installer includes it.
+desktop = ["pywebview>=6.1,<7"]
+
+[project.urls]
+Homepage = "https://github.com/mjbrv/jupyterlite-course"
+Releases = "https://github.com/mjbrv/jupyterlite-course/releases"
 
 [project.scripts]
 koolgee = "koolgee.__main__:main"
+
+[project.gui-scripts]
+koolgee-desktop = "koolgee.desktop:main"
+
+[tool.hatch.version]
+path = "koolgee/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["koolgee"]
@@ -26,3 +51,5 @@ packages = ["koolgee"]
 "config/settings/overrides.json" = "share/jupyter/lab/settings/overrides.json"
 # Branding (name and logo), read by the Course Kit.
 "config/labconfig/page_config.json" = "etc/jupyter/labconfig/page_config.json"
+# Turns on the koolgee server extension (the update check).
+"config/server/koolgee.json" = "etc/jupyter/jupyter_server_config.d/koolgee.json"

@@ -30,7 +30,7 @@ import {
   Notification
 } from '@jupyterlab/apputils';
 import { Cell, MarkdownCell } from '@jupyterlab/cells';
-import { PageConfig, PathExt } from '@jupyterlab/coreutils';
+import { PageConfig, PathExt, URLExt } from '@jupyterlab/coreutils';
 import {
   INotebookTracker,
   NotebookActions,
@@ -97,6 +97,12 @@ import {
   themeButtonIcon
 } from './themenames';
 import { brandTitle } from './title';
+import {
+  isUpdateStatus,
+  LAST_ANNOUNCED_KEY,
+  shouldAnnounce,
+  updateNotice
+} from './updates';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
 /** The "Play lesson" button's name in the notebook toolbar; see schema/plugin.json. */
@@ -2474,6 +2480,91 @@ const courseNav: JupyterFrontEndPlugin<void> = {
   }
 };
 
+/**
+ * In koolGee, says once per new version that a newer koolGee is out, and how to get it
+ * (the installer's download page, or the pip / uv command). The koolgee server extension
+ * answers `koolgee/update`; where there is none (JupyterLite, plain JupyterLab) nothing shows.
+ * Turned off by the "Check for koolGee updates" setting.
+ */
+const updateNoticePlugin: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:update-notice',
+  description: 'Tells the user when a newer koolGee is available.',
+  autoStart: true,
+  optional: [ISettingRegistry],
+  activate: (app: JupyterFrontEnd, registry: ISettingRegistry | null) => {
+    const check = async (): Promise<void> => {
+      if (registry) {
+        try {
+          const settings = await registry.load(PLUGIN_ID);
+          if (settings.composite.checkForUpdates === false) {
+            return;
+          }
+        } catch {
+          // No settings: check anyway.
+        }
+      }
+      const server = app.serviceManager.serverSettings;
+      const headers: Record<string, string> = {};
+      if (server.token) {
+        headers['Authorization'] = `token ${server.token}`;
+      }
+      let status: unknown;
+      try {
+        const response = await server.fetch(
+          URLExt.join(server.baseUrl, 'koolgee', 'update'),
+          { ...server.init, headers }
+        );
+        if (!response.ok) {
+          return;
+        }
+        status = await response.json();
+      } catch {
+        return;
+      }
+      if (!isUpdateStatus(status)) {
+        return;
+      }
+      let last: string | null = null;
+      try {
+        last = window.localStorage.getItem(LAST_ANNOUNCED_KEY);
+      } catch {
+        // Storage blocked: announce anyway.
+      }
+      if (!shouldAnnounce(status, last)) {
+        return;
+      }
+      const brand = PageConfig.getOption('courseKitBrandName') || 'koolGee';
+      const notice = updateNotice(status, brand);
+      const action = notice.action;
+      Notification.info(notice.message, {
+        autoClose: false,
+        actions: action
+          ? [
+              {
+                label: action.label,
+                callback: () => {
+                  if (action.kind === 'open') {
+                    window.open(action.value, '_blank', 'noopener');
+                  } else {
+                    void navigator.clipboard
+                      ?.writeText(action.value)
+                      .then(() => Notification.success('Copied', { autoClose: 2000 }));
+                  }
+                }
+              }
+            ]
+          : []
+      });
+      try {
+        window.localStorage.setItem(LAST_ANNOUNCED_KEY, status.latest ?? '');
+      } catch {
+        // Storage blocked: it may show again next time.
+      }
+    };
+    void app.restored.then(check);
+  }
+};
+
 export default [
   plugin,
   branding,
@@ -2481,5 +2572,6 @@ export default [
   icons,
   themeToggle,
   markdownPreview,
-  courseNav
+  courseNav,
+  updateNoticePlugin
 ];

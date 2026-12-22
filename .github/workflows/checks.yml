@@ -59,3 +59,7 @@ jobs:
             ui-tests/playwright-report
             ui-tests/test-results
           if-no-files-found: ignore
+
+  # The wheels and the Windows installer, each installed and started on a clean machine.
+  packages:
+    uses: ./.github/workflows/packages.yml

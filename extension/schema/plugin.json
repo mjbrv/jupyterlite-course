@@ -50,6 +50,12 @@
       "title": "Run and Render buttons beside cells",
       "description": "Show a Run button and a short status (for example \"Ran in 0.3 s\") beside every code cell, and a Render button beside markdown cells while they are being edited.",
       "default": true
+    },
+    "checkForUpdates": {
+      "type": "boolean",
+      "title": "Check for koolGee updates",
+      "description": "In koolGee, say once when a newer version is out and how to update. To find out, koolGee asks PyPI (pypi.org) for its newest version number, at most once an hour.",
+      "default": true
     }
   },
   "additionalProperties": false,
