@@ -14,8 +14,24 @@ course-site/
 ├── jupyter_lite_config.json
 ├── overrides.json                   ← default settings of the web version
 ├── requirements.txt
-└── .github/workflows/               ← checks for every pull request, then publishing to GitHub Pages
+├── scripts/                         ← shipping, the Windows installer build, install checks
+└── .github/workflows/               ← checks for every pull request, publishing to GitHub Pages,
+                                        and koolGee releases
 ```
+
+## koolGee on your own computer
+
+koolGee is the same course experience as a desktop app, with a real Python on the student's
+computer instead of one in the browser. Install it any of these ways:
+
+- **Windows:** download `koolGee-Setup-<version>.exe` from the
+  [latest release](https://github.com/mjbrv/jupyterlite-course/releases/latest) and run it.
+  koolGee then opens from the Start menu, in its own window.
+- **pip:** `pip install koolgee`, then `koolgee`
+- **uv:** `uv tool install koolgee`, or add `koolgee` to a course project and run `uv sync`
+
+Details, including updates, are in [distribution/README.md](distribution/README.md); making a
+release is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Publish on GitHub Pages
 
@@ -49,9 +65,9 @@ Every pull request runs these, and the site is published only if they pass
 (`.github/workflows/checks.yml`). To run them yourself, after the build steps above:
 
 ```bash
-pip install ./distribution "pytest-jupyter[server]"
+pip install "./distribution[desktop]" "pytest-jupyter[server]"
 cd extension && jlpm test && cd ..       # text and title logic
-python -m pytest distribution/tests      # launcher, file listing, shipped settings
+python -m pytest distribution/tests      # launcher, desktop app, updates, file listing, shipped settings
 cd ui-tests && npm ci && npx playwright install chromium && npm test
 ```
 
