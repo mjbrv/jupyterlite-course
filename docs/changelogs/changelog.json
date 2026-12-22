@@ -46,13 +46,13 @@
                            "file":  "docs/changelogs/2026-12-21/5. markdown-preview-review-fixes-2026-12-21-1512.md"
                        },
                        {
-                           "counter":  4,
+                           "counter":  6,
                            "time":  "15:14",
                            "branch":  "rename-to-koolgee",
                            "commit":  "29b79df",
                            "summary":  "rename to koolGee",
                            "description":  "Renames the product from Course Lab to koolGee: display name, theme labels, and the koolgee package and command.",
-                           "file":  "docs/changelogs/2026-12-21/4. rename-to-koolgee-2026-12-21-1514.md"
+                           "file":  "docs/changelogs/2026-12-21/6. rename-to-koolgee-2026-12-21-1514.md"
                        }
                    ]
 }
