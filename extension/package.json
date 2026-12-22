@@ -1,7 +1,7 @@
 {
   "name": "jupyterlab-course-kit",
   "version": "0.3.1",
-  "description": "Course kit for JupyterLab / JupyterLite: a play button on each cell for narration audio, plus a course theme.",
+  "description": "The JupyterLab extension behind koolGee: a course home and Lessons panel with progress, a command bar with Simple mode, cell narration, friendlier errors and reading themes.",
   "keywords": [
     "jupyter",
     "jupyterlab",
