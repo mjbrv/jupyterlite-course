@@ -1,7 +1,26 @@
 # jupyterlab-course-kit
 
-A JupyterLab / JupyterLite extension for course notebooks:
+The JupyterLab / JupyterLite extension behind [koolGee](https://pypi.org/project/koolgee/), which
+turns JupyterLab into a place to take a course. `pip install koolgee` installs it, with koolGee's
+settings; install it on its own to add it to any JupyterLab 4.
 
+Around the course:
+
+- **Course home** at the top of the launcher: a card to continue where you left off, and a card per
+  lesson with its progress. Lessons come from a `course.json` or from notebooks marked as lessons
+- **Lessons panel** in the left side bar, listing the course's lessons and how far you are in each
+- **Command bar** across the top: the menu, a course and lesson breadcrumb, and **Ctrl K** search over
+  lessons, files and commands
+- **Simple / Full mode**: Simple hides the tools a learner does not need; Full brings back all of
+  JupyterLab
+- **Reading themes**: Light, Sepia, Sage and Dark (see [Themes](#themes))
+- **Markdown preview** as its own tab, from the right-click menu of markdown files and tabs
+- **Update notice** once per new koolGee version, when run inside koolGee
+
+In notebooks:
+
+- **Friendlier errors**: an error output gets a plain-language explanation with the line it happened
+  on, and the full traceback folded under it; outputs get a Copy button
 - **▶ play button on each cell** that has narration attached
 - **Play lesson** button in the notebook toolbar that narrates every cell in order. It only shows on
   notebooks that have narration, so a notebook without any carries no narration controls
