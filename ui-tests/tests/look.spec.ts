@@ -116,3 +116,27 @@ test('brings the stock toolbar back in Full mode', async ({ page }) => {
   await expect(toolbar.locator('.kg-tb-runall')).toBeVisible();
   await expect(toolbar.locator('.jp-Toolbar-kernelName')).toBeHidden();
 });
+
+test('keeps stock toolbar items hidden in the overflow popup', async ({
+  page
+}) => {
+  // Narrow enough that the toolbar's last items move to its ⋯ popup.
+  await page.setViewportSize({ width: 560, height: 800 });
+  await page.goto(`/lab/tree/player.ipynb?reset&token=${TOKEN}`);
+  await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
+    timeout: 60_000
+  });
+  await expect(page.locator('.kg-kernel-pill')).toHaveText('Python ready', {
+    timeout: 60_000
+  });
+  const opener = page.locator(
+    '.jp-NotebookPanel-toolbar .jp-Toolbar-responsive-opener'
+  );
+  await expect(opener).toBeVisible();
+  await opener.click();
+  const popup = page.locator('.jp-Toolbar-responsive-popup');
+  await expect(popup.locator('[data-jp-item-name="course-kernel-pill"]')).toBeVisible();
+  for (const name of ['kernelName', 'executionProgress']) {
+    await expect(popup.locator(`[data-jp-item-name="${name}"]`)).toBeHidden();
+  }
+});

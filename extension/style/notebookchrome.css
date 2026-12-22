@@ -2,9 +2,12 @@
    Simple mode's notebook toolbar and status bar (see src/notebookchrome.ts).
    Simple hides the stock buttons and status items and shows these; Full
    mode shows the stock ones and hides these.
+
+   Items that do not fit a narrow toolbar move to its overflow popup, which
+   JupyterLab attaches to the page body, so the rules cover it too.
    ========================================================================== */
 
-body[data-kg-mode='simple'] .jp-NotebookPanel-toolbar .jp-Toolbar-item:is(
+body[data-kg-mode='simple'] :is(.jp-NotebookPanel-toolbar, .jp-Toolbar-responsive-popup) .jp-Toolbar-item:is(
   [data-jp-item-name='save'],
   [data-jp-item-name='insert'],
   [data-jp-item-name='cut'],
@@ -17,7 +20,7 @@ body[data-kg-mode='simple'] .jp-NotebookPanel-toolbar .jp-Toolbar-item:is(
   [data-jp-item-name='kernelName'],
   [data-jp-item-name='executionProgress']
 ),
-body:not([data-kg-mode='simple']) .jp-NotebookPanel-toolbar .jp-Toolbar-item:is(
+body:not([data-kg-mode='simple']) :is(.jp-NotebookPanel-toolbar, .jp-Toolbar-responsive-popup) .jp-Toolbar-item:is(
   [data-jp-item-name='course-run-all'],
   [data-jp-item-name='course-restart'],
   [data-jp-item-name='course-more'],
