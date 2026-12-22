@@ -2,6 +2,7 @@
 @import url('./theme.css');
 @import url('./chrome.css');
 @import url('./coursenav.css');
+@import url('./commandbar.css');
 
 /* ==========================================================================
    Course Kit — per-cell narration button + course theme

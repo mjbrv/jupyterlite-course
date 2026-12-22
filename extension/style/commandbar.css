@@ -1,0 +1,305 @@
+/* ==========================================================================
+   The command bar along the top (src/commandbar.ts) and Simple mode
+   (src/mode.ts). Built from JupyterLab's own variables, so it fits the stock
+   themes as well as the Course Kit ones.
+   ========================================================================== */
+
+.kg-command-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 4px;
+  color: var(--jp-ui-font-color1);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-cb-menu,
+.kg-cb-course,
+.kg-cb-search {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kg-cb-menu {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.kg-cb-menu:hover,
+.kg-cb-menu[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 9%, transparent);
+}
+
+/* ---------- Breadcrumb: course › lesson · Lesson 2 of 8 ---------- */
+.kg-cb-crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.kg-cb-course {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--jp-ui-font-color2);
+  text-overflow: ellipsis;
+}
+
+.kg-cb-course:hover {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+  color: var(--jp-ui-font-color0);
+}
+
+.kg-cb-crumbs > .kg-cb-course:only-child {
+  color: var(--jp-ui-font-color0);
+  font-weight: 600;
+}
+
+.kg-cb-sep {
+  color: var(--jp-ui-font-color3);
+}
+
+.kg-cb-page {
+  overflow: hidden;
+  color: var(--jp-ui-font-color0);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.kg-cb-position {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jp-brand-color1) 12%, transparent);
+  color: var(--jp-brand-color1);
+  font-size: var(--jp-ui-font-size0);
+}
+
+/* ---------- The search button ---------- */
+.kg-cb-search {
+  display: inline-flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 8px;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 8px;
+  background: var(--jp-layout-color1);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-cb-search:hover {
+  border-color: var(--jp-brand-color1);
+  color: var(--jp-ui-font-color1);
+}
+
+.kg-cb-search > svg {
+  flex: none;
+}
+
+.kg-cb-search-text {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-cb-keys {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 4px;
+  background: var(--jp-layout-color2);
+  color: var(--jp-ui-font-color2);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size0);
+}
+
+/* Narrow windows: the search shrinks to its icon. */
+@media (max-width: 760px) {
+  .kg-cb-search {
+    flex: none;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .kg-cb-search-text,
+  .kg-cb-search .kg-cb-keys,
+  .kg-cb-position {
+    display: none;
+  }
+}
+
+.kg-cb-account {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+  color: var(--jp-ui-font-color2);
+}
+
+/* ---------- The search box ---------- */
+.kg-search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  justify-content: center;
+  padding-top: 12vh;
+  background: color-mix(in srgb, #0b0d17 28%, transparent);
+}
+
+.kg-search {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 32px));
+  max-height: 62vh;
+  overflow: hidden;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 12px;
+  background: var(--jp-layout-color1);
+  box-shadow: 0 18px 50px rgba(15, 18, 34, 0.25), 0 3px 10px rgba(15, 18, 34, 0.12);
+  color: var(--jp-ui-font-color1);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--jp-border-color2);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--jp-ui-font-color0);
+  font: inherit;
+  font-size: var(--jp-ui-font-size3);
+}
+
+.kg-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.kg-search-results {
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+}
+
+.kg-search-group {
+  padding: 10px 8px 4px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kg-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.kg-search-row.kg-active {
+  background: color-mix(in srgb, var(--jp-brand-color1) 12%, transparent);
+}
+
+.kg-sr-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-search-row.kg-active .kg-sr-icon {
+  color: var(--jp-brand-color1);
+}
+
+.kg-sr-text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kg-sr-label {
+  overflow: hidden;
+  color: var(--jp-ui-font-color0);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-sr-label mark {
+  background: none;
+  color: var(--jp-brand-color1);
+  font-weight: 600;
+}
+
+.kg-sr-detail {
+  overflow: hidden;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-search-empty {
+  padding: 18px 10px;
+  color: var(--jp-ui-font-color2);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Simple mode: the ☰ menu stands in for the menu bar, and the tools a
+   learner does not need are hidden. Full mode is stock JupyterLab.
+   ========================================================================== */
+
+body[data-kg-mode='simple'] #jp-menu-panel,
+body[data-kg-mode='simple'] .jp-Notebook-toolbarCellType,
+body[data-kg-mode='simple'] .jp-Toolbar-item[data-jp-item-name='cellType'],
+body[data-kg-mode='simple'] .jp-DebuggerBugButton,
+body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-property-inspector']:not(.lm-mod-current),
+body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-debugger-sidebar']:not(.lm-mod-current) {
+  display: none !important;
+}
+
+/* In Full mode the stock menu bar is back, so the ☰ menu goes. */
+body[data-kg-mode='full'] .kg-cb-menu {
+  display: none;
+}

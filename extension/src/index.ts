@@ -45,11 +45,14 @@ import {
   folderIcon,
   LabIcon,
   markdownIcon,
+  MenuSvg,
   notebookIcon,
   runningIcon,
   tocIcon
 } from '@jupyterlab/ui-components';
-import { BoxLayout, Menu, PanelLayout, Widget } from '@lumino/widgets';
+import type { ReadonlyJSONObject } from '@lumino/coreutils';
+import type { ISignal } from '@lumino/signaling';
+import { BoxLayout, Menu, MenuBar, PanelLayout, Widget } from '@lumino/widgets';
 
 import {
   formatClock,
@@ -73,6 +76,8 @@ import {
   applyChange,
   courseTitle,
   lessonFromNotebook,
+  lessonNumber,
+  lessonStatus,
   movePaths,
   naturalCompare,
   parseManifest,
@@ -97,6 +102,9 @@ import {
   themeButtonIcon
 } from './themenames';
 import { brandTitle } from './title';
+import { buildCommandBar, SearchBox } from './commandbar';
+import { crumbs, MODE_KEY, readMode, showMenu, SIMPLE_HIDDEN_PANELS } from './mode';
+import { ISearchItem, splitPath } from './search';
 
 const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
 /** The "Play lesson" button's name in the notebook toolbar; see schema/plugin.json. */
@@ -105,6 +113,8 @@ const META_KEY = 'course';
 const CMD_HOME = 'course-kit:home';
 const CMD_LESSON_DONE = 'course-kit:lesson-done';
 const CMD_SHOW_LESSONS = 'course-kit:show-lessons';
+const CMD_SIMPLE_MODE = 'course-kit:simple-mode';
+const CMD_SEARCH = 'course-kit:search';
 
 interface ICourseMeta {
   audio?: string;
@@ -1989,6 +1999,9 @@ const MAX_SCAN_NOTEBOOKS = 60;
 const MAX_SCAN_DEPTH = 2;
 const MANIFEST = 'course.json';
 const LESSONS_PANEL_ID = 'kg-lessons';
+/** The search lists at most this many files, this deep below the served folder. */
+const MAX_SEARCH_FILES = 2000;
+const MAX_SEARCH_DEPTH = 4;
 const HOME_CLASS = 'kg-home';
 
 const lessonsIcon = new LabIcon({
@@ -2010,6 +2023,111 @@ function loadJSON(key: string): unknown {
     return JSON.parse(window.localStorage.getItem(key) ?? 'null');
   } catch {
     return undefined;
+  }
+}
+
+/** The stock menu bar, whose menus the ☰ menu and Simple mode work from. */
+function mainMenuBar(app: JupyterFrontEnd): MenuBar | undefined {
+  for (const w of app.shell.widgets('menu')) {
+    if (w instanceof MenuBar) {
+      return w;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Simple / Full mode (see mode.ts). The choice sits on the body as
+ * `data-kg-mode`, which style/commandbar.css reads, and is kept in this
+ * browser. "Simple Mode" is in the ☰ menu, in View, and in the search.
+ */
+const simpleMode: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:simple-mode',
+  description: 'Simple mode: fewer menus and panels for learners; Full brings back stock JupyterLab.',
+  autoStart: true,
+  activate: (app: JupyterFrontEnd) => {
+    let mode = readMode(safeGetItem(MODE_KEY));
+    /**
+     * The right sidebar's tab bar. CSS hides its tabs, but Lumino lays the bar
+     * out itself, so an empty bar would still take its width: hide the widget.
+     * Reached through LabShell's private handler; elsewhere this does nothing.
+     */
+    const rightBar = (): Widget | undefined =>
+      (app.shell as unknown as { _rightHandler?: { sideBar?: Widget } })._rightHandler?.sideBar;
+    const fitRightBar = () => {
+      const bar = rightBar();
+      if (!bar) {
+        return;
+      }
+      const ids = [...app.shell.widgets('right')].map(w => w.id);
+      if (!ids.length) {
+        return; // JupyterLab already hides an empty bar.
+      }
+      // A hidden panel opened on purpose (from View or the search) keeps the
+      // bar, and its own tab (see commandbar.css), so it can be closed again.
+      bar.setHidden(
+        mode === 'simple' &&
+          ids.every(id => SIMPLE_HIDDEN_PANELS.includes(id)) &&
+          !hiddenPanelOpen()
+      );
+    };
+    const hiddenPanelOpen = () =>
+      [...app.shell.widgets('right')].some(
+        w => w.isVisible && SIMPLE_HIDDEN_PANELS.includes(w.id)
+      );
+    /** Close a Simple-hidden panel left open from Full mode or a saved layout. */
+    const closeHiddenPanel = () => {
+      if (mode === 'simple' && hiddenPanelOpen()) {
+        (app.shell as unknown as { collapseRight?: () => void }).collapseRight?.();
+      }
+    };
+    const apply = () => {
+      document.body.dataset.kgMode = mode;
+      closeHiddenPanel();
+      fitRightBar();
+      app.commands.notifyCommandChanged(CMD_SIMPLE_MODE);
+    };
+
+    app.commands.addCommand(CMD_SIMPLE_MODE, {
+      label: 'Simple Mode',
+      caption: 'Simple shows what a learner needs; turn it off for the full JupyterLab',
+      isToggled: () => mode === 'simple',
+      execute: () => {
+        mode = mode === 'simple' ? 'full' : 'simple';
+        try {
+          window.localStorage.setItem(MODE_KEY, mode);
+        } catch {
+          // Blocked storage: the choice lasts for this visit.
+        }
+        apply();
+      }
+    });
+    apply();
+
+    // JupyterLab shows the bar again whenever a panel comes or goes.
+    (app.shell as unknown as { layoutModified?: ISignal<unknown, void> }).layoutModified?.connect(
+      () => fitRightBar()
+    );
+
+    // In Full mode the ☰ menu is hidden, so the way back is in View.
+    void app.restored.then(() => {
+      // The saved layout is restored after this plugin starts and may reopen one.
+      closeHiddenPanel();
+      fitRightBar();
+      const view = mainMenuBar(app)?.menus.find(m => m.id === 'jp-mainmenu-view');
+      if (view) {
+        view.addItem({ type: 'separator' });
+        view.addItem({ command: CMD_SIMPLE_MODE });
+      }
+    });
+  }
+};
+
+function safeGetItem(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
   }
 }
 
@@ -2119,6 +2237,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
           }
         });
         relabelLaunchers();
+        updateCrumbs();
       });
     }
 
@@ -2467,6 +2586,234 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       execute: () => app.shell.activateById(LESSONS_PANEL_ID)
     });
 
+    // ----- The command bar along the top -----
+    const bar = new Widget();
+    bar.id = 'kg-command-bar';
+    bar.addClass('kg-command-bar');
+    bar.node.setAttribute('role', 'toolbar');
+    bar.node.setAttribute('aria-label', 'Course');
+
+    const burger = new MenuSvg({ commands: app.commands });
+    burger.addClass('kg-burger-menu');
+    // As with the theme button: Lumino shuts the menu on pointer-down, before
+    // the click, so remember whether the press began with it open.
+    let burgerOpenOnPress = false;
+    window.addEventListener(
+      'pointerdown',
+      ev => {
+        const button = bar.node.querySelector('.kg-cb-menu');
+        if (button?.contains(ev.target as Node)) {
+          burgerOpenOnPress = burger.isAttached;
+        }
+      },
+      true
+    );
+    burger.aboutToClose.connect(() => {
+      bar.node.querySelector('.kg-cb-menu')?.setAttribute('aria-expanded', 'false');
+    });
+
+    const openBurger = (anchor: HTMLElement) => {
+      const wasOpen = burgerOpenOnPress || burger.isAttached;
+      burgerOpenOnPress = false;
+      if (wasOpen) {
+        burger.close();
+        return;
+      }
+      // Built on each open: other extensions may add menus after this one starts.
+      burger.clearItems();
+      burger.addItem({ command: CMD_HOME });
+      burger.addItem({ command: CMD_SHOW_LESSONS });
+      burger.addItem({ command: CMD_SEARCH });
+      burger.addItem({ type: 'separator' });
+      const mode = readMode(document.body.dataset.kgMode);
+      for (const menu of mainMenuBar(app)?.menus ?? []) {
+        if (showMenu(menu.id, mode)) {
+          burger.addItem({ type: 'submenu', submenu: menu });
+        }
+      }
+      burger.addItem({ type: 'separator' });
+      burger.addItem({ command: CMD_SIMPLE_MODE });
+      const rect = anchor.getBoundingClientRect();
+      burger.open(rect.left, rect.bottom + 4);
+      anchor.setAttribute('aria-expanded', 'true');
+    };
+
+    const setCrumbs = buildCommandBar(bar.node, {
+      openMenu: openBurger,
+      home: () => actions.home(),
+      search: () => void app.commands.execute(CMD_SEARCH)
+    });
+
+    function updateCrumbs(): void {
+      const w = app.shell.currentWidget;
+      const isHome = !!w?.node.querySelector(':scope > .jp-Launcher, :scope.jp-Launcher');
+      const path = w instanceof NotebookPanel ? w.context.path : undefined;
+      const index = path ? lessons.findIndex(l => l.path === path) : -1;
+      setCrumbs(
+        crumbs(
+          view().title,
+          index >= 0 ? lessons[index].title : undefined,
+          index,
+          lessons.length,
+          w?.title.label || undefined,
+          isHome
+        )
+      );
+    }
+    app.shell.add(bar, 'top', { rank: 150 });
+    app.shell.currentChanged?.connect(updateCrumbs);
+
+    // ----- Search: lessons, files and commands -----
+    /** Every file in the course, read the first time the search opens. */
+    let files: string[] | null = null;
+    /** True once a change has made `files` out of date. */
+    let stale = false;
+    let listing: Promise<void> | null = null;
+    /** Bumped on each change, so an older listing never overwrites a newer one. */
+    let listGeneration = 0;
+    async function listFiles(): Promise<string[]> {
+      const found: string[] = [];
+      let dirs: Array<{ path: string; depth: number }> = [{ path: '', depth: 0 }];
+      while (dirs.length && found.length < MAX_SEARCH_FILES) {
+        const next: Array<{ path: string; depth: number }> = [];
+        for (const dir of dirs) {
+          let list;
+          try {
+            list = await contents.get(dir.path, { content: true });
+          } catch {
+            continue;
+          }
+          for (const item of (list.content ?? []) as Array<{ name: string; path: string; type: string }>) {
+            if (item.name.startsWith('.')) {
+              continue;
+            }
+            if (item.type === 'directory') {
+              if (dir.depth < MAX_SEARCH_DEPTH && searchFolder(item.name)) {
+                next.push({ path: item.path, depth: dir.depth + 1 });
+              }
+            } else if (found.length < MAX_SEARCH_FILES) {
+              found.push(item.path);
+            }
+          }
+        }
+        dirs = next;
+      }
+      return found.sort(naturalCompare);
+    }
+    /** List the files if there is no up-to-date list yet or on its way. */
+    function ensureFiles(): void {
+      if ((files && !stale) || listing) {
+        return;
+      }
+      stale = false;
+      const mine = ++listGeneration;
+      listing = listFiles()
+        .then(found => {
+          if (mine === listGeneration) {
+            files = found;
+            searchBox.refresh();
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (mine === listGeneration) {
+            listing = null;
+          }
+        });
+    }
+    contents.fileChanged.connect((_, change) => {
+      // Saving a file the list already has changes nothing here (autosave).
+      const saved = change.newValue?.path;
+      if (change.type === 'save' && saved && files?.includes(saved)) {
+        return;
+      }
+      // Keep the old list until the new one is in, so open results don't empty.
+      stale = true;
+      listGeneration++;
+      listing = null;
+      if (searchBox.isOpen) {
+        ensureFiles();
+      }
+    });
+
+    function searchItems(): ISearchItem[] {
+      const items: ISearchItem[] = lessons.map((l, i) => ({
+        kind: 'lesson',
+        id: l.path,
+        label: l.title,
+        detail: lessonNumber(i, lessons.length),
+        alt: splitPath(l.path).name
+      }));
+      const lessonPaths = new Set(lessons.map(l => l.path));
+      for (const path of files ?? []) {
+        if (!lessonPaths.has(path)) {
+          const { name, folder } = splitPath(path);
+          items.push({ kind: 'file', id: path, label: name, detail: folder || undefined });
+        }
+      }
+      // Commands as the menus offer them: a curated set, with the menu path.
+      const seen = new Set<string>();
+      const add = (id: string, args: ReadonlyJSONObject, detail: string | undefined) => {
+        if (id === CMD_SEARCH) {
+          return;
+        }
+        let label = '';
+        try {
+          if (!app.commands.isVisible(id, args) || !app.commands.isEnabled(id, args)) {
+            return;
+          }
+          label = app.commands.label(id, args);
+        } catch {
+          return;
+        }
+        label = label.replace(/…$|\.\.\.$/, '').trim();
+        const key = `${label}\n${detail ?? ''}`;
+        if (label && !seen.has(key)) {
+          seen.add(key);
+          items.push({ kind: 'command', id, label, detail, args });
+        }
+      };
+      add(CMD_HOME, {}, undefined);
+      add(CMD_SHOW_LESSONS, {}, undefined);
+      add(CMD_SIMPLE_MODE, {}, undefined);
+      const walk = (menu: Menu, trail: string[], depth: number) => {
+        for (const item of menu.items) {
+          if (item.type === 'command') {
+            add(item.command, item.args, trail.join(' › '));
+          } else if (item.type === 'submenu' && item.submenu && depth < 3) {
+            walk(item.submenu, [...trail, item.submenu.title.label.replace(/_/g, '')], depth + 1);
+          }
+        }
+      };
+      const mode = readMode(document.body.dataset.kgMode);
+      for (const menu of mainMenuBar(app)?.menus ?? []) {
+        if (showMenu(menu.id, mode)) {
+          walk(menu, [menu.title.label.replace(/_/g, '')], 0);
+        }
+      }
+      return items;
+    }
+
+    const searchBox = new SearchBox(searchItems, hit => {
+      if (hit.kind === 'lesson') {
+        actions.open(hit.id, lessonStatus(progress[hit.id]) === 'started');
+      } else if (hit.kind === 'file') {
+        void app.commands.execute('docmanager:open', { path: hit.id });
+      } else {
+        void app.commands.execute(hit.id, (hit.args ?? {}) as ReadonlyJSONObject);
+      }
+    });
+
+    app.commands.addCommand(CMD_SEARCH, {
+      label: 'Search Lessons, Files and Commands…',
+      caption: 'Find a lesson, a file or a command',
+      execute: () => {
+        searchBox.open();
+        ensureFiles();
+      }
+    });
+    app.commands.addKeyBinding({ command: CMD_SEARCH, keys: ['Accel K'], selector: 'body' });
+
     app.shell.add(panel, 'left', { rank: 50 });
     restorer?.add(panel, LESSONS_PANEL_ID);
     renderPanel(panel.node, view(), actions);
@@ -2481,5 +2828,6 @@ export default [
   icons,
   themeToggle,
   markdownPreview,
+  simpleMode,
   courseNav
 ];
