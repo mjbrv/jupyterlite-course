@@ -100,6 +100,9 @@ export function buildCommandBar(
   };
 }
 
+const sameArgs = (a: ISearchItem['args'], b: ISearchItem['args']): boolean =>
+  JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+
 /** The label with the matched letters in <mark>. */
 function highlighted(label: string, ranges: MatchRanges): HTMLElement {
   const span = el('span', 'kg-sr-label');
@@ -182,10 +185,13 @@ export class SearchBox {
     this.restoreFocus = null;
   }
 
-  /** Draw again, for when more items (the file list) have arrived. */
+  /**
+   * Draw again, for when more items (the file list) have arrived. The
+   * highlight stays on the same item, though new rows may come above it.
+   */
   refresh(): void {
     if (this.isOpen) {
-      this.render();
+      this.render(this.hits[this.active]);
     }
   }
 
@@ -216,9 +222,15 @@ export class SearchBox {
     this.pick(hit);
   }
 
-  private render(): void {
+  private render(keep?: ISearchHit): void {
     const query = this.input.value;
     this.hits = search(query, this.items());
+    if (keep) {
+      const at = this.hits.findIndex(
+        h => h.kind === keep.kind && h.id === keep.id && sameArgs(h.args, keep.args)
+      );
+      this.active = Math.max(0, at);
+    }
     this.list.replaceChildren();
     if (!this.hits.length) {
       this.list.append(

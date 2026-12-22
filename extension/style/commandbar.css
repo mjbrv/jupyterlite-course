@@ -294,8 +294,8 @@ body[data-kg-mode='simple'] #jp-menu-panel,
 body[data-kg-mode='simple'] .jp-Notebook-toolbarCellType,
 body[data-kg-mode='simple'] .jp-Toolbar-item[data-jp-item-name='cellType'],
 body[data-kg-mode='simple'] .jp-DebuggerBugButton,
-body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-property-inspector'],
-body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-debugger-sidebar'] {
+body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-property-inspector']:not(.lm-mod-current),
+body[data-kg-mode='simple'] .jp-SideBar .lm-TabBar-tab[data-id='jp-debugger-sidebar']:not(.lm-mod-current) {
   display: none !important;
 }
 

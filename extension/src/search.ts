@@ -61,30 +61,48 @@ function matchWord(word: string, label: string): { score: number; ranges: MatchR
   if (word.length < 2) {
     return null;
   }
-  const ranges: MatchRanges = [];
-  let from = 0;
+  // Try each place the first letter appears and keep the tightest match:
+  // "nbk" in "Open notebook" must not stop at the "n" of "Open".
+  let tightest: { gaps: number; ranges: MatchRanges } | null = null;
+  for (let start = text.indexOf(word[0]); start >= 0; start = text.indexOf(word[0], start + 1)) {
+    const m = lettersFrom(word, text, start);
+    if (m && (!tightest || m.gaps < tightest.gaps)) {
+      tightest = m;
+    }
+  }
+  return tightest ? { score: Math.max(1, 50 - tightest.gaps), ranges: tightest.ranges } : null;
+}
+
+/**
+ * The letters of `word` in order in `text`, the first at `start`, each as
+ * early as it can be; null when they spread too far or cross a space.
+ */
+function lettersFrom(
+  word: string,
+  text: string,
+  start: number
+): { gaps: number; ranges: MatchRanges } | null {
+  const ranges: MatchRanges = [[start, start + 1]];
+  let from = start + 1;
   let gaps = 0;
-  for (const ch of word) {
+  for (const ch of word.slice(1)) {
     const i = text.indexOf(ch, from);
     if (i < 0) {
       return null;
     }
-    if (ranges.length && ranges[ranges.length - 1][1] === i) {
+    if (ranges[ranges.length - 1][1] === i) {
       ranges[ranges.length - 1][1] = i + 1;
     } else {
-      if (ranges.length) {
-        gaps += i - from;
-      }
+      gaps += i - from;
       ranges.push([i, i + 1]);
     }
     from = i + 1;
   }
-  const first = ranges[0][0];
   const last = ranges[ranges.length - 1][1];
-  if (last - first > word.length * 3 || /\s/.test(text.slice(first, last))) {
+  if (last - start > word.length * 3 || /\s/.test(text.slice(start, last))) {
     return null;
   }
-  return { score: Math.max(1, 50 - gaps), ranges };
+  return { gaps, ranges };
 }
 
 /** Put overlapping or touching ranges together, in order. */

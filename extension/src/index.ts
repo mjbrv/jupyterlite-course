@@ -2063,20 +2063,28 @@ const simpleMode: JupyterFrontEndPlugin<void> = {
       if (!ids.length) {
         return; // JupyterLab already hides an empty bar.
       }
-      bar.setHidden(mode === 'simple' && ids.every(id => SIMPLE_HIDDEN_PANELS.includes(id)));
+      // A hidden panel opened on purpose (from View or the search) keeps the
+      // bar, and its own tab (see commandbar.css), so it can be closed again.
+      bar.setHidden(
+        mode === 'simple' &&
+          ids.every(id => SIMPLE_HIDDEN_PANELS.includes(id)) &&
+          !hiddenPanelOpen()
+      );
+    };
+    const hiddenPanelOpen = () =>
+      [...app.shell.widgets('right')].some(
+        w => w.isVisible && SIMPLE_HIDDEN_PANELS.includes(w.id)
+      );
+    /** Close a Simple-hidden panel left open from Full mode or a saved layout. */
+    const closeHiddenPanel = () => {
+      if (mode === 'simple' && hiddenPanelOpen()) {
+        (app.shell as unknown as { collapseRight?: () => void }).collapseRight?.();
+      }
     };
     const apply = () => {
       document.body.dataset.kgMode = mode;
+      closeHiddenPanel();
       fitRightBar();
-      if (mode === 'simple') {
-        // A hidden panel left open on the right would stay open with no tab.
-        const open = [...app.shell.widgets('right')].some(
-          w => w.isVisible && SIMPLE_HIDDEN_PANELS.includes(w.id)
-        );
-        if (open) {
-          (app.shell as unknown as { collapseRight?: () => void }).collapseRight?.();
-        }
-      }
       app.commands.notifyCommandChanged(CMD_SIMPLE_MODE);
     };
 
@@ -2103,6 +2111,8 @@ const simpleMode: JupyterFrontEndPlugin<void> = {
 
     // In Full mode the ☰ menu is hidden, so the way back is in View.
     void app.restored.then(() => {
+      // The saved layout is restored after this plugin starts and may reopen one.
+      closeHiddenPanel();
       fitRightBar();
       const view = mainMenuBar(app)?.menus.find(m => m.id === 'jp-mainmenu-view');
       if (view) {
@@ -2656,8 +2666,12 @@ const courseNav: JupyterFrontEndPlugin<void> = {
     // ----- Search: lessons, files and commands -----
     /** Every file in the course, read the first time the search opens. */
     let files: string[] | null = null;
+    /** True once a change has made `files` out of date. */
+    let stale = false;
     let listing: Promise<void> | null = null;
-    async function listFiles(): Promise<void> {
+    /** Bumped on each change, so an older listing never overwrites a newer one. */
+    let listGeneration = 0;
+    async function listFiles(): Promise<string[]> {
       const found: string[] = [];
       let dirs: Array<{ path: string; depth: number }> = [{ path: '', depth: 0 }];
       while (dirs.length && found.length < MAX_SEARCH_FILES) {
@@ -2684,11 +2698,42 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         }
         dirs = next;
       }
-      files = found.sort(naturalCompare);
+      return found.sort(naturalCompare);
     }
-    contents.fileChanged.connect(() => {
-      files = null;
+    /** List the files if there is no up-to-date list yet or on its way. */
+    function ensureFiles(): void {
+      if ((files && !stale) || listing) {
+        return;
+      }
+      stale = false;
+      const mine = ++listGeneration;
+      listing = listFiles()
+        .then(found => {
+          if (mine === listGeneration) {
+            files = found;
+            searchBox.refresh();
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (mine === listGeneration) {
+            listing = null;
+          }
+        });
+    }
+    contents.fileChanged.connect((_, change) => {
+      // Saving a file the list already has changes nothing here (autosave).
+      const saved = change.newValue?.path;
+      if (change.type === 'save' && saved && files?.includes(saved)) {
+        return;
+      }
+      // Keep the old list until the new one is in, so open results don't empty.
+      stale = true;
+      listGeneration++;
       listing = null;
+      if (searchBox.isOpen) {
+        ensureFiles();
+      }
     });
 
     function searchItems(): ISearchItem[] {
@@ -2764,9 +2809,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       caption: 'Find a lesson, a file or a command',
       execute: () => {
         searchBox.open();
-        if (!files && !listing) {
-          listing = listFiles().then(() => searchBox.refresh());
-        }
+        ensureFiles();
       }
     });
     app.commands.addKeyBinding({ command: CMD_SEARCH, keys: ['Accel K'], selector: 'body' });

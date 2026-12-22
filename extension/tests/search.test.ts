@@ -26,6 +26,14 @@ describe('matchScore', () => {
     expect(m.score).toBeLessThan(matchScore('book', 'notebook')!.score);
   });
 
+  it('finds the tight match even when an earlier letter would not do', () => {
+    expect(matchScore('nbk', 'Open notebook')!.ranges).toEqual([
+      [5, 6],
+      [9, 10],
+      [12, 13]
+    ]);
+  });
+
   it('does not match letters scattered far apart', () => {
     expect(matchScore('run', 'Load state for the current workspace')).toBeNull();
     expect(matchScore('new', 'Styling the Web')).toBeNull();
