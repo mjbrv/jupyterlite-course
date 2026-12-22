@@ -62,6 +62,15 @@
                            "summary":  "course home and lessons panel",
                            "description":  "Adds a course home at the top of the launcher (continue card, lesson cards with progress) and a Lessons sidebar panel; lessons come from course.json or the lesson marker, progress is kept per browser.",
                            "file":  "docs/changelogs/2026-12-21/7. course-home-and-lessons-panel-2026-12-21-2027.md"
+                       },
+                       {
+                           "counter":  8,
+                           "time":  "23:02",
+                           "branch":  "release-and-installers",
+                           "commit":  "fa33ade",
+                           "summary":  "koolGee releases and installer",
+                           "description":  "Release workflow to PyPI and GitHub Releases, a Windows desktop app and installer with bundled Python, koolgee update and an in-app update notice, so people can install koolGee in one step.",
+                           "file":  "docs/changelogs/2026-12-21/8. koolgee-releases-and-installer-2026-12-21-2302.md"
                        }
                    ]
 }
