@@ -2,7 +2,7 @@
 
 ## Commit, changelog and push
 
-The GitHub remote is `origin` → `github.com/mjbrv/jupyterlite-course` (account `mjbrv`).
+The GitHub remote is `origin` → `github.com/mjbrv/koolgee` (account `mjbrv`).
 
 After every request that changed files in this repo:
 

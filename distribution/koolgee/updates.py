@@ -25,7 +25,7 @@ from packaging.version import InvalidVersion, Version
 from . import __version__
 
 PYPI_URL = "https://pypi.org/pypi/koolgee/json"
-RELEASES_URL = "https://github.com/mjbrv/jupyterlite-course/releases/latest"
+RELEASES_URL = "https://github.com/mjbrv/koolgee/releases/latest"
 MARKER = "koolgee-install.json"
 # How long one answer from PyPI is reused, so a busy server asks at most once an hour.
 CACHE_SECONDS = 3600
