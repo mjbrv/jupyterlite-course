@@ -1,0 +1,371 @@
+/* ==========================================================================
+   The course: the Lessons panel in the left sidebar and the course home at
+   the top of the launcher (see src/coursenav.ts). Built from JupyterLab's own
+   variables, so it fits the stock themes as well as the Course Kit ones.
+   ========================================================================== */
+
+.kg-lessons-panel {
+  --kg-accent: var(--jp-brand-color1);
+  --kg-wash: color-mix(in srgb, var(--jp-brand-color1) 12%, transparent);
+  --kg-done: var(--jp-success-color1);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  overflow-y: auto;
+  background: var(--jp-layout-color1);
+  color: var(--jp-ui-font-color1);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 12px 10px 14px;
+}
+
+.kg-panel-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.kg-panel-title {
+  font-size: var(--jp-ui-font-size2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kg-panel-sub {
+  margin-top: 2px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+}
+
+.kg-panel-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.kg-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--jp-ui-font-color2);
+  cursor: pointer;
+}
+
+.kg-icon-button:hover {
+  background: var(--jp-layout-color2);
+  color: var(--jp-ui-font-color0);
+}
+
+.kg-lessons-panel > .kg-bar {
+  margin: 0 14px 8px;
+}
+
+/* ---------- Progress bars and status rings ---------- */
+.kg-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--jp-layout-color3);
+}
+
+.kg-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--kg-accent, var(--jp-brand-color1));
+  transition: width 0.3s ease;
+}
+
+.kg-status {
+  display: inline-flex;
+  flex: none;
+  color: var(--jp-ui-font-color3);
+}
+
+.kg-status-started {
+  color: var(--kg-accent, var(--jp-brand-color1));
+}
+
+.kg-status-done {
+  color: var(--kg-done, var(--jp-success-color1));
+}
+
+/* ---------- The list of lessons ---------- */
+.kg-lessons {
+  margin: 0;
+  padding: 2px 8px 12px;
+  list-style: none;
+}
+
+.kg-lesson-button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kg-lesson-button .kg-status {
+  margin-top: 1px;
+}
+
+.kg-lesson-button:hover {
+  background: var(--jp-layout-color2);
+}
+
+.kg-lesson-button:focus-visible,
+.kg-card:focus-visible,
+.kg-hero-button:focus-visible,
+.kg-icon-button:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+.kg-lesson-button.kg-current {
+  background: var(--kg-wash);
+}
+
+.kg-lesson-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kg-lesson-title {
+  overflow: hidden;
+  color: var(--jp-ui-font-color1);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+
+.kg-current .kg-lesson-title,
+.kg-next .kg-lesson-title {
+  font-weight: 600;
+}
+
+.kg-lesson-meta {
+  margin-top: 1px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+}
+
+.kg-empty {
+  padding: 24px 18px;
+  color: var(--jp-ui-font-color2);
+  text-align: center;
+}
+
+.kg-empty-title {
+  margin: 8px 0 4px;
+  color: var(--jp-ui-font-color1);
+  font-weight: 600;
+}
+
+.kg-empty-text {
+  margin: 0;
+  font-size: var(--jp-ui-font-size0);
+  line-height: 1.5;
+}
+
+/* ---------- The course home, at the top of the launcher ---------- */
+.kg-home {
+  --kg-accent: var(--jp-brand-color1);
+  --kg-done: var(--jp-success-color1);
+
+  margin: 0 0 8px;
+  color: var(--jp-ui-font-color1);
+  font-family: var(--jp-ui-font-family);
+}
+
+.kg-home[hidden] {
+  display: none;
+}
+
+.kg-home-head {
+  margin-bottom: 18px;
+}
+
+.kg-home-greeting {
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-home-title {
+  margin: 2px 0 4px;
+  color: var(--jp-ui-font-color0);
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.kg-home-sub {
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(
+    120deg,
+    var(--jp-brand-color1),
+    color-mix(in srgb, var(--jp-brand-color1) 55%, #db2777)
+  );
+  color: #fff;
+  cursor: pointer;
+}
+
+.kg-hero.kg-hero-done {
+  background: linear-gradient(
+    120deg,
+    var(--jp-success-color1),
+    color-mix(in srgb, var(--jp-success-color1) 60%, #0e7490)
+  );
+  cursor: default;
+}
+
+.kg-hero-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.kg-hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.kg-hero-kicker {
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  text-transform: uppercase;
+}
+
+.kg-hero-title {
+  margin: 2px 0;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.kg-hero-detail {
+  font-size: var(--jp-ui-font-size1);
+  opacity: 0.9;
+}
+
+.kg-hero-button {
+  flex: none;
+  padding: 8px 20px;
+  border: none;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--jp-brand-color0);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.kg-hero-button:hover {
+  transform: translateY(-1px);
+}
+
+.kg-home-section {
+  margin: 26px 0 10px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.kg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 12px 14px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 12px;
+  background: var(--jp-layout-color1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    transform 0.12s ease;
+}
+
+.kg-card:hover {
+  border-color: var(--jp-brand-color2);
+  transform: translateY(-1px);
+}
+
+.kg-card.kg-next {
+  border: 2px solid var(--jp-brand-color1);
+  padding: 11px 13px;
+}
+
+.kg-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kg-card-meta {
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+}
+
+.kg-card-title {
+  flex: 1;
+  color: var(--jp-ui-font-color0);
+  font-size: var(--jp-ui-font-size2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kg-card-done .kg-bar-fill {
+  background: var(--kg-done);
+}
+
+/* Once the course home is drawn, "Start something new" names the stock
+   sections; their path line would only repeat what the file browser shows. */
+.kg-has-home .jp-Launcher-cwd {
+  display: none;
+}

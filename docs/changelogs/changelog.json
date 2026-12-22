@@ -53,6 +53,15 @@
                            "summary":  "rename to koolGee",
                            "description":  "Renames the product from Course Lab to koolGee: display name, theme labels, and the koolgee package and command.",
                            "file":  "docs/changelogs/2026-12-21/6. rename-to-koolgee-2026-12-21-1514.md"
+                       },
+                       {
+                           "counter":  7,
+                           "time":  "20:27",
+                           "branch":  "course-home-lessons",
+                           "commit":  "1ed3136",
+                           "summary":  "course home and lessons panel",
+                           "description":  "Adds a course home at the top of the launcher (continue card, lesson cards with progress) and a Lessons sidebar panel; lessons come from course.json or the lesson marker, progress is kept per browser.",
+                           "file":  "docs/changelogs/2026-12-21/7. course-home-and-lessons-panel-2026-12-21-2027.md"
                        }
                    ]
 }

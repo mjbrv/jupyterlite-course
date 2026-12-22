@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
 import { TOKEN } from '../settings.mjs';
+import { showFileBrowser } from './helpers';
 
 /** Open koolGee, optionally on a notebook, with a clean layout. */
 async function open(page: Page, notebook = ''): Promise<void> {
@@ -9,7 +10,7 @@ async function open(page: Page, notebook = ''): Promise<void> {
   await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
     timeout: 60_000
   });
-  await expect(page.locator('.jp-DirListing-item').first()).toBeVisible();
+  await showFileBrowser(page);
 }
 
 const cells = (page: Page) => page.locator('.jp-Notebook .jp-Cell');
