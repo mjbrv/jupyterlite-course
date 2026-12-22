@@ -11,6 +11,7 @@
       { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },
       { "command": "course-kit:toggle-lesson", "selector": ".jp-Notebook", "rank": 23 },
       { "command": "course-kit:show-progress", "selector": ".jp-Notebook", "rank": 24 },
+      { "command": "course-kit:lesson-done", "selector": "[data-kg-lesson]", "rank": 0 },
       { "command": "fileeditor:markdown-preview", "selector": ".jp-FileEditor", "disabled": true },
       { "command": "course-kit:markdown-preview", "selector": ".jp-FileEditor", "rank": 11 },
       { "command": "course-kit:markdown-preview", "selector": ".lm-DockPanel-tabBar .lm-TabBar-tab", "rank": 0 },

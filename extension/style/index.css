@@ -1,6 +1,7 @@
 /* The Course Kit light / dark themes live in their own files. */
 @import url('./theme.css');
 @import url('./chrome.css');
+@import url('./coursenav.css');
 
 /* ==========================================================================
    Course Kit — per-cell narration button + course theme

@@ -1,0 +1,202 @@
+import {
+  DONE_AT,
+  ILessonInfo,
+  courseTitle,
+  durationLabel,
+  greeting,
+  lessonFromNotebook,
+  lessonStatus,
+  minutesIn,
+  naturalCompare,
+  parseManifest,
+  readStore,
+  recordVisit,
+  searchFolder,
+  setDone,
+  summarize,
+  titleFromPath
+} from '../src/course';
+
+const nb = (meta: unknown, cells: Array<[string, string | string[]]>) => ({
+  metadata: { course: meta },
+  cells: cells.map(([cell_type, source]) => ({ cell_type, source }))
+});
+
+describe('lessonFromNotebook', () => {
+  it('skips notebooks not marked as lessons', () => {
+    expect(lessonFromNotebook('a.ipynb', nb(undefined, [['markdown', '# A']]))).toBeNull();
+    expect(lessonFromNotebook('a.ipynb', nb({ audio: 'x.mp3' }, []))).toBeNull();
+    expect(lessonFromNotebook('a.ipynb', null)).toBeNull();
+  });
+
+  it('takes the title from the first heading and minutes from the title card', () => {
+    const lesson = lessonFromNotebook(
+      'lessons/lesson-01.ipynb',
+      nb({ lesson: true }, [
+        ['markdown', ['<span>Lesson 1</span><span>≈ 20 min</span>\n', '<h1>Styling the Web</h1>']],
+        ['code', '# not a heading']
+      ])
+    );
+    expect(lesson).toEqual({ path: 'lessons/lesson-01.ipynb', title: 'Styling the Web', minutes: 20 });
+  });
+
+  it('prefers the title and minutes in the metadata', () => {
+    expect(
+      lessonFromNotebook('x.ipynb', nb({ lesson: true, title: ' Intro ', minutes: 15 }, [['markdown', '# Other 5 min']]))
+    ).toEqual({ path: 'x.ipynb', title: 'Intro', minutes: 15 });
+  });
+
+  it('falls back to the file name, and reads unmarked notebooks when forced', () => {
+    expect(lessonFromNotebook('dir/vector_search.ipynb', nb({ lesson: true }, [['code', 'x = 1']]))).toEqual({
+      path: 'dir/vector_search.ipynb',
+      title: 'Vector search'
+    });
+    expect(lessonFromNotebook('b.ipynb', nb(undefined, [['markdown', '## Two']]), true)?.title).toBe('Two');
+  });
+});
+
+describe('minutesIn', () => {
+  it.each([
+    ['≈ 20 min', 20],
+    ['About 45 minutes', 45],
+    ['a 10-min read', 10],
+    ['<b>5</b> min', 5],
+    ['no time here', undefined],
+    ['0 min', undefined]
+  ])('reads "%s"', (text, minutes) => {
+    expect(minutesIn(text)).toBe(minutes);
+  });
+});
+
+describe('parseManifest', () => {
+  it('reads strings and objects, cleaning paths', () => {
+    expect(
+      parseManifest({
+        title: ' AI Engineering ',
+        lessons: ['./intro.ipynb', { path: '/rag/1.ipynb', title: 'RAG', minutes: 30 }, { path: '' }, 3, '']
+      })
+    ).toEqual({
+      title: 'AI Engineering',
+      lessons: [{ path: 'intro.ipynb' }, { path: 'rag/1.ipynb', title: 'RAG', minutes: 30 }]
+    });
+  });
+
+  it('rejects files without a lessons list', () => {
+    expect(parseManifest({ title: 'x' })).toBeNull();
+    expect(parseManifest('nope')).toBeNull();
+    expect(parseManifest(null)).toBeNull();
+  });
+});
+
+describe('progress', () => {
+  it('keeps the furthest point and marks the lesson done at the end', () => {
+    let store = recordVisit({}, 'a', 0.5, 7, 100);
+    expect(store.a).toEqual({ fraction: 0.5, cell: 7, seen: 100, done: false });
+    store = recordVisit(store, 'a', 0.2, 2, 200);
+    expect(store.a).toEqual({ fraction: 0.5, cell: 2, seen: 200, done: false });
+    store = recordVisit(store, 'a', DONE_AT, 30, 300);
+    expect(store.a.done).toBe(true);
+    // Scrolling back up does not undo it.
+    store = recordVisit(store, 'a', 0, 0, 400);
+    expect(store.a.done).toBe(true);
+  });
+
+  it('clamps nonsense readings', () => {
+    expect(recordVisit({}, 'a', NaN, -3, 1).a).toEqual({ fraction: 0, cell: 0, seen: 1, done: false });
+    expect(recordVisit({}, 'a', 5, 2.7, 1).a.fraction).toBe(1);
+  });
+
+  it('marks done by hand, and not done starts over', () => {
+    let store = setDone({}, 'a', true, 5);
+    expect(lessonStatus(store.a)).toBe('done');
+    store = setDone(store, 'a', false, 6);
+    expect(store.a).toBeUndefined();
+    expect(lessonStatus(undefined)).toBe('new');
+    expect(lessonStatus(recordVisit({}, 'b', 0.1, 0, 1).b)).toBe('started');
+  });
+
+  it('reads back only well-formed entries', () => {
+    expect(
+      readStore({
+        good: { fraction: 0.4, cell: 3, seen: 9, done: false },
+        bad: { fraction: '1' },
+        worse: null
+      })
+    ).toEqual({ good: { fraction: 0.4, cell: 3, seen: 9, done: false } });
+    expect(readStore('x')).toEqual({});
+  });
+});
+
+describe('summarize', () => {
+  const lessons: ILessonInfo[] = [
+    { path: '1', title: 'One', minutes: 10 },
+    { path: '2', title: 'Two', minutes: 20 },
+    { path: '3', title: 'Three', minutes: 30 }
+  ];
+
+  it('starts with the first lesson', () => {
+    expect(summarize(lessons, {})).toEqual({
+      total: 3,
+      done: 0,
+      next: lessons[0],
+      resume: false,
+      minutesLeft: 60
+    });
+  });
+
+  it('carries on with the unfinished lesson seen most recently', () => {
+    let store = recordVisit({}, '1', 1, 0, 10);
+    store = recordVisit(store, '3', 0.3, 4, 30);
+    store = recordVisit(store, '2', 0.1, 1, 20);
+    const s = summarize(lessons, store);
+    expect(s.next?.path).toBe('3');
+    expect(s.resume).toBe(true);
+    expect(s.done).toBe(1);
+    expect(s.minutesLeft).toBe(50);
+  });
+
+  it('has nothing next once all are done, and no total when a lesson has no time', () => {
+    let store = {};
+    for (const l of lessons) {
+      store = setDone(store, l.path, true, 1);
+    }
+    expect(summarize(lessons, store)).toEqual({ total: 3, done: 3, next: null, resume: false });
+    expect(summarize([{ path: 'x', title: 'X' }], {}).minutesLeft).toBeUndefined();
+  });
+});
+
+describe('wording', () => {
+  it.each([
+    [5, 'about 5 min'],
+    [60, 'about 1 h'],
+    [80, 'about 1 h 20 min'],
+    [0, 'about 1 min']
+  ])('durationLabel(%d)', (m, text) => {
+    expect(durationLabel(m)).toBe(text);
+  });
+
+  it.each([
+    [7, 'Good morning'],
+    [13, 'Good afternoon'],
+    [21, 'Good evening'],
+    [2, 'Good evening']
+  ])('greeting(%d)', (h, text) => {
+    expect(greeting(h)).toBe(text);
+  });
+
+  it('names lessons and courses from paths', () => {
+    expect(titleFromPath('a/lesson-01_html-and-css.ipynb')).toBe('Lesson 01 html and css');
+    expect(courseTitle('Given', 'D:\\x')).toBe('Given');
+    expect(courseTitle(undefined, 'D:\\MJ_Projects\\Python-for-AI-Engineering')).toBe('Python for AI Engineering');
+    expect(courseTitle(undefined, 'D:\\')).toBe('Your course');
+    expect(courseTitle(undefined, '')).toBe('Your course');
+  });
+
+  it('sorts like people count and skips hidden folders', () => {
+    expect(['lesson-10', 'lesson-2', 'Lesson-1'].sort(naturalCompare)).toEqual(['Lesson-1', 'lesson-2', 'lesson-10']);
+    expect(searchFolder('lessons')).toBe(true);
+    expect(searchFolder('.ipynb_checkpoints')).toBe(false);
+    expect(searchFolder('node_modules')).toBe(false);
+    expect(searchFolder('_build')).toBe(false);
+  });
+});

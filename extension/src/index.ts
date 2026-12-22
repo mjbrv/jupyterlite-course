@@ -19,6 +19,7 @@
  *   Its close button hides it on that open notebook.
  */
 import {
+  ILayoutRestorer,
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
@@ -42,6 +43,7 @@ import {
   buildIcon,
   extensionIcon,
   folderIcon,
+  LabIcon,
   markdownIcon,
   notebookIcon,
   runningIcon,
@@ -64,6 +66,20 @@ import {
   stepTitle
 } from './lesson';
 import { sideAction, sideHeight } from './cellside';
+import {
+  ILessonInfo,
+  courseTitle,
+  lessonFromNotebook,
+  naturalCompare,
+  parseManifest,
+  readStore,
+  recordVisit,
+  searchFolder,
+  setDone,
+  summarize,
+  titleFromPath
+} from './course';
+import { ICourseActions, ICourseView, renderHome, renderPanel } from './coursenav';
 import { LessonProgress } from './lessonprogress';
 import { isMarkdownPath, redirectCommand } from './mdpreview';
 import { splitIntoChunks, toSpeakableText } from './narration';
@@ -81,6 +97,9 @@ const PLUGIN_ID = 'jupyterlab-course-kit:plugin';
 /** The "Play lesson" button's name in the notebook toolbar; see schema/plugin.json. */
 const LESSON_BUTTON = 'course-play-lesson';
 const META_KEY = 'course';
+const CMD_HOME = 'course-kit:home';
+const CMD_LESSON_DONE = 'course-kit:lesson-done';
+const CMD_SHOW_LESSONS = 'course-kit:show-lessons';
 
 interface ICourseMeta {
   audio?: string;
@@ -393,6 +412,37 @@ class Player {
       resolve(completed);
     }
   }
+}
+
+/**
+ * The first cell whose bottom is below the top of the view. Cells are in
+ * page order, so a binary search finds it; a cell that is not on the page
+ * (windowed out) has no size, and then every cell is checked in turn.
+ */
+function topCellIndex(panel: NotebookPanel): number {
+  const top = panel.content.outerNode.getBoundingClientRect().top + 24;
+  const cells = panel.content.widgets;
+  let lo = 0;
+  let hi = cells.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const rect = cells[mid].node.getBoundingClientRect();
+    if (rect.height === 0) {
+      found = cells.findIndex(cell => {
+        const r = cell.node.getBoundingClientRect();
+        return r.height > 0 && r.bottom > top;
+      });
+      break;
+    }
+    if (rect.bottom > top) {
+      found = mid;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return found >= 0 ? found : Math.max(0, panel.content.activeCellIndex);
 }
 
 const plugin: JupyterFrontEndPlugin<void> = {
@@ -1143,37 +1193,6 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     function isLessonPanel(panel: NotebookPanel): boolean {
       return isLesson(panel.content.model?.getMetadata(META_KEY));
-    }
-
-    /**
-     * The first cell whose bottom is below the top of the view. Cells are in
-     * page order, so a binary search finds it; a cell that is not on the page
-     * (windowed out) has no size, and then every cell is checked in turn.
-     */
-    function topCellIndex(panel: NotebookPanel): number {
-      const top = panel.content.outerNode.getBoundingClientRect().top + 24;
-      const cells = panel.content.widgets;
-      let lo = 0;
-      let hi = cells.length - 1;
-      let found = -1;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        const rect = cells[mid].node.getBoundingClientRect();
-        if (rect.height === 0) {
-          found = cells.findIndex(cell => {
-            const r = cell.node.getBoundingClientRect();
-            return r.height > 0 && r.bottom > top;
-          });
-          break;
-        }
-        if (rect.bottom > top) {
-          found = mid;
-          hi = mid - 1;
-        } else {
-          lo = mid + 1;
-        }
-      }
-      return found >= 0 ? found : Math.max(0, panel.content.activeCellIndex);
     }
 
     /** Show, update or remove the strip on one notebook. */
@@ -1955,11 +1974,468 @@ const markdownPreview: JupyterFrontEndPlugin<void> = {
   }
 };
 
+// ----- The course: the Lessons panel and the course home -----
+
+/** Notebooks larger than this are not opened while looking for lessons. */
+const MAX_SCAN_BYTES = 5 * 1024 * 1024;
+/** At most this many notebooks are opened while looking for lessons. */
+const MAX_SCAN_NOTEBOOKS = 60;
+/** How deep below the served folder to look: its folders and their folders. */
+const MAX_SCAN_DEPTH = 2;
+const MANIFEST = 'course.json';
+const LESSONS_PANEL_ID = 'kg-lessons';
+const HOME_CLASS = 'kg-home';
+
+const lessonsIcon = new LabIcon({
+  name: 'koolgee:lessons',
+  // Drawn like the other sidebar icons (see `outline` and the icons plugin).
+  svgstr: outline(
+    '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>'
+  )
+});
+
+/** The served folder, so two courses on one machine keep separate progress. */
+function courseKey(): string {
+  return PageConfig.getOption('serverRoot') || PageConfig.getBaseUrl();
+}
+
+function loadJSON(key: string): unknown {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The course around the lessons: a Lessons panel in the left sidebar, and a
+ * course home drawn at the top of the launcher, with where to carry on.
+ * Progress is how far down each lesson the learner has scrolled, kept in this
+ * browser's local storage.
+ */
+const courseNav: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:course-nav',
+  description: 'The Lessons panel and the course home at the top of the launcher.',
+  autoStart: true,
+  requires: [INotebookTracker],
+  optional: [ILayoutRestorer],
+  activate: (
+    app: JupyterFrontEnd,
+    tracker: INotebookTracker,
+    restorer: ILayoutRestorer | null
+  ) => {
+    const contents = app.serviceManager.contents;
+    const progressKey = `koolgee:progress:${courseKey()}`;
+    const shownKey = `koolgee:lessons-shown:${courseKey()}`;
+
+    let lessons: ILessonInfo[] = [];
+    let manifestTitle: string | undefined;
+    let fromManifest = false;
+    let loading = true;
+    let progress = readStore(loadJSON(progressKey));
+    let current: string | undefined;
+
+    const saveProgress = () => {
+      try {
+        window.localStorage.setItem(progressKey, JSON.stringify(progress));
+      } catch {
+        // Storage full or blocked: progress lasts for this visit only.
+      }
+    };
+
+    // ----- Drawing -----
+    const panel = new Widget();
+    panel.id = LESSONS_PANEL_ID;
+    panel.addClass('kg-lessons-panel');
+    panel.title.icon = lessonsIcon;
+    panel.title.caption = 'Lessons';
+    panel.node.setAttribute('role', 'region');
+    panel.node.setAttribute('aria-label', 'Lessons');
+    const homes = new Set<HTMLElement>();
+
+    const view = (): ICourseView => ({
+      title: courseTitle(manifestTitle, PageConfig.getOption('serverRoot')),
+      lessons,
+      progress,
+      summary: summarize(lessons, progress),
+      current,
+      loading
+    });
+
+    const actions: ICourseActions = {
+      open: (path, resume) => void openLesson(path, resume),
+      setDone: (path, done) => {
+        progress = setDone(progress, path, done, Date.now());
+        saveProgress();
+        redraw();
+      },
+      refresh: () => void discover(),
+      home: () => void app.commands.execute(CMD_HOME)
+    };
+
+    let frame = 0;
+    function redraw(): void {
+      if (frame) {
+        return;
+      }
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const v = view();
+        renderPanel(panel.node, v, actions);
+        homes.forEach(host => {
+          if (!host.isConnected) {
+            return;
+          }
+          renderHome(host, v, actions, new Date());
+          const launcher = host.closest('.lm-Widget.jp-MainAreaWidget, .lm-Widget.jp-Launcher');
+          if (launcher) {
+            launcher.classList.toggle('kg-has-home', v.lessons.length > 0);
+          }
+        });
+        relabelLaunchers();
+      });
+    }
+
+    // ----- Finding the lessons -----
+    let generation = 0;
+
+    async function readLesson(path: string, force: boolean): Promise<ILessonInfo | null> {
+      const model = await contents.get(path, { content: true, type: 'notebook' });
+      return lessonFromNotebook(path, model.content, force);
+    }
+
+    async function scan(): Promise<ILessonInfo[]> {
+      const notebooks: string[] = [];
+      let dirs: Array<{ path: string; depth: number }> = [{ path: '', depth: 0 }];
+      while (dirs.length && notebooks.length < MAX_SCAN_NOTEBOOKS) {
+        const next: Array<{ path: string; depth: number }> = [];
+        for (const dir of dirs) {
+          let listing;
+          try {
+            listing = await contents.get(dir.path, { content: true });
+          } catch {
+            continue;
+          }
+          const items = (listing.content ?? []) as Array<{
+            name: string;
+            path: string;
+            type: string;
+            size?: number;
+          }>;
+          for (const item of items) {
+            if (item.type === 'directory') {
+              if (dir.depth < MAX_SCAN_DEPTH && searchFolder(item.name)) {
+                next.push({ path: item.path, depth: dir.depth + 1 });
+              }
+            } else if (
+              item.type === 'notebook' &&
+              !item.name.startsWith('.') &&
+              (item.size ?? 0) <= MAX_SCAN_BYTES &&
+              notebooks.length < MAX_SCAN_NOTEBOOKS
+            ) {
+              notebooks.push(item.path);
+            }
+          }
+        }
+        dirs = next;
+      }
+      const found: ILessonInfo[] = [];
+      // A few at a time, so a large folder does not flood the server.
+      for (let i = 0; i < notebooks.length; i += 6) {
+        const batch = await Promise.all(
+          notebooks.slice(i, i + 6).map(p => readLesson(p, false).catch(() => null))
+        );
+        batch.forEach(l => l && found.push(l));
+      }
+      return found.sort((a, b) => naturalCompare(a.path, b.path));
+    }
+
+    async function fromCourseFile(): Promise<{ title?: string; lessons: ILessonInfo[] } | null> {
+      let manifest;
+      try {
+        // Look before reading, so a folder without one logs no "not found".
+        const root = await contents.get('', { content: true });
+        const names = ((root.content ?? []) as Array<{ name: string }>).map(i => i.name);
+        if (!names.includes(MANIFEST)) {
+          return null;
+        }
+        const file = await contents.get(MANIFEST, { content: true, type: 'file', format: 'text' });
+        manifest = parseManifest(JSON.parse(String(file.content)));
+      } catch {
+        return null;
+      }
+      if (!manifest) {
+        return null;
+      }
+      const listed = await Promise.all(
+        manifest.lessons.map(async entry => {
+          const info: ILessonInfo = (await readLesson(entry.path, true).catch(() => null)) ?? {
+            path: entry.path,
+            title: titleFromPath(entry.path)
+          };
+          return {
+            ...info,
+            ...(entry.title ? { title: entry.title } : {}),
+            ...(entry.minutes ? { minutes: entry.minutes } : {})
+          };
+        })
+      );
+      return { title: manifest.title, lessons: listed };
+    }
+
+    async function discover(): Promise<void> {
+      const mine = ++generation;
+      const course = await fromCourseFile();
+      const found = course ? course.lessons : await scan();
+      if (mine !== generation) {
+        return;
+      }
+      fromManifest = !!course;
+      manifestTitle = course?.title;
+      lessons = found;
+      const first = loading;
+      loading = false;
+      redraw();
+      // The first time a course with lessons is opened, show its Lessons panel.
+      if (first && lessons.length && !window.localStorage.getItem(shownKey)) {
+        try {
+          window.localStorage.setItem(shownKey, '1');
+        } catch {
+          // ignore
+        }
+        await app.restored;
+        app.shell.activateById(LESSONS_PANEL_ID);
+      }
+    }
+
+    /** A notebook was saved: it may have become, stopped being or changed as a lesson. */
+    async function recheck(path: string): Promise<void> {
+      if (fromManifest && !lessons.some(l => l.path === path)) {
+        return;
+      }
+      const mine = generation;
+      const info = await readLesson(path, fromManifest).catch(() => null);
+      if (mine !== generation) {
+        return;
+      }
+      const rest = lessons.filter(l => l.path !== path);
+      if (info) {
+        rest.push(info);
+      }
+      lessons = fromManifest
+        ? lessons.map(l => (l.path === path && info ? info : l))
+        : rest.sort((a, b) => naturalCompare(a.path, b.path));
+      redraw();
+    }
+
+    let rescan = 0;
+    contents.fileChanged.connect((_, change) => {
+      const paths = [change.oldValue?.path, change.newValue?.path].filter(
+        (p): p is string => !!p
+      );
+      const touchesCourse = paths.some(p => p === MANIFEST || p.endsWith('.ipynb'));
+      if (!touchesCourse) {
+        return;
+      }
+      if (change.type === 'save' && change.newValue?.path?.endsWith('.ipynb')) {
+        void recheck(change.newValue.path);
+        return;
+      }
+      // New, renamed, deleted or a changed course.json: look again, once things settle.
+      window.clearTimeout(rescan);
+      rescan = window.setTimeout(() => void discover(), 800);
+    });
+
+    // ----- Opening a lesson -----
+    async function openLesson(path: string, resume: boolean): Promise<void> {
+      const already = tracker.find(p => p.context.path === path);
+      const widget = await app.commands.execute('docmanager:open', { path });
+      const cell = progress[path]?.cell ?? 0;
+      if (already || !resume || !cell || !(widget instanceof NotebookPanel)) {
+        return;
+      }
+      await widget.context.ready;
+      await widget.revealed;
+      const target = widget.content.widgets[cell];
+      if (target) {
+        widget.content.activeCellIndex = cell;
+        await widget.content.scrollToCell(target, 'start');
+      }
+    }
+
+    // ----- Following the learner through a lesson -----
+    /**
+     * Note where the learner is in a lesson. Only scrolling moves the place
+     * Resume goes back to: a lesson reopened after a reload starts at the top,
+     * and that must not overwrite where they had got to.
+     */
+    function record(nb: NotebookPanel, scrolled: boolean): void {
+      if (nb.isDisposed || !nb.isVisible) {
+        return;
+      }
+      const path = nb.context.path;
+      if (!lessons.some(l => l.path === path)) {
+        return;
+      }
+      const outer = nb.content.outerNode;
+      if (outer.clientHeight <= 0 || nb.content.viewportNode.offsetHeight <= 0) {
+        return;
+      }
+      const fraction = scrollFraction(outer.scrollTop, outer.scrollHeight, outer.clientHeight);
+      const before = progress[path];
+      const cell = scrolled || !before ? topCellIndex(nb) : before.cell;
+      progress = recordVisit(progress, path, fraction, cell, Date.now());
+      const after = progress[path];
+      saveProgress();
+      // Only redraw when something the views show has changed.
+      if (
+        !before ||
+        before.done !== after.done ||
+        Math.round(before.fraction * 100) !== Math.round(after.fraction * 100)
+      ) {
+        redraw();
+      }
+    }
+
+    tracker.widgetAdded.connect((_, nb) => {
+      let timer = 0;
+      let scrolled = false;
+      const later = (fromScroll: boolean) => {
+        scrolled ||= fromScroll;
+        if (!timer) {
+          timer = window.setTimeout(() => {
+            timer = 0;
+            record(nb, scrolled);
+            scrolled = false;
+          }, 400);
+        }
+      };
+      nb.content.outerNode.addEventListener('scroll', () => later(true), { passive: true });
+      void nb.context.ready.then(() => nb.revealed).then(() => later(false));
+      nb.disposed.connect(() => window.clearTimeout(timer));
+    });
+
+    const followCurrent = () => {
+      const w = app.shell.currentWidget;
+      const next = w instanceof NotebookPanel ? w.context.path : undefined;
+      if (next !== current) {
+        current = next;
+        redraw();
+      }
+      if (w instanceof NotebookPanel) {
+        window.setTimeout(() => record(w, false), 400);
+      }
+    };
+    app.shell.currentChanged?.connect(followCurrent);
+
+    // ----- The course home, at the top of every launcher -----
+    function relabelLaunchers(): void {
+      for (const w of app.shell.widgets('main')) {
+        if (w.node.querySelector(`:scope > .jp-Launcher .${HOME_CLASS}`)) {
+          const label = lessons.length ? 'Home' : 'Launcher';
+          if (w.title.label !== label && /^(Home|Launcher)$/.test(w.title.label)) {
+            w.title.label = label;
+          }
+        }
+      }
+    }
+
+    function addHome(content: HTMLElement): void {
+      if (content.querySelector(`:scope > .${HOME_CLASS}`)) {
+        return;
+      }
+      const host = document.createElement('div');
+      host.className = HOME_CLASS;
+      host.hidden = true;
+      content.prepend(host);
+      homes.add(host);
+      renderHome(host, view(), actions, new Date());
+      redraw();
+    }
+
+    function findLaunchers(): void {
+      for (const host of [...homes]) {
+        if (!host.isConnected) {
+          homes.delete(host);
+        }
+      }
+      for (const w of app.shell.widgets('main')) {
+        // Only the launcher's own subtree, not a whole notebook's.
+        const content = w.node.querySelector<HTMLElement>(
+          ':scope > .jp-Launcher .jp-Launcher-content, :scope.jp-Launcher .jp-Launcher-content'
+        );
+        if (content) {
+          addHome(content);
+        }
+      }
+    }
+    // The launcher draws itself with React, a moment after it is added, and may
+    // draw again later (a new kernel, say); look again whenever the main area
+    // or a launcher's content changes.
+    let looking = 0;
+    const watcher = new MutationObserver(() => {
+      looking ||= requestAnimationFrame(() => {
+        looking = 0;
+        findLaunchers();
+      });
+    });
+    void app.restored.then(() => {
+      const main = document.getElementById('jp-main-dock-panel') ?? document.body;
+      watcher.observe(main, { childList: true, subtree: true });
+      findLaunchers();
+    });
+
+    // ----- Commands and the sidebar -----
+    app.commands.addCommand(CMD_HOME, {
+      label: 'Course Home',
+      caption: 'Open the course home with your lessons and where you left off',
+      execute: async () => {
+        for (const w of app.shell.widgets('main')) {
+          if (w.node.querySelector(':scope > .jp-Launcher, :scope.jp-Launcher')) {
+            app.shell.activateById(w.id);
+            return;
+          }
+        }
+        await app.commands.execute('launcher:create');
+      }
+    });
+
+    const hitLesson = (): HTMLElement | null =>
+      app.contextMenuHitTest(n => !!(n as HTMLElement).dataset?.kgLesson) as HTMLElement | null;
+
+    app.commands.addCommand(CMD_LESSON_DONE, {
+      label: 'Lesson: Mark as Done',
+      caption: 'Mark this lesson as done, or unmark it to start it over',
+      isToggled: () => hitLesson()?.dataset.kgDone === 'true',
+      isVisible: () => !!hitLesson(),
+      execute: () => {
+        const node = hitLesson();
+        const path = node?.dataset.kgLesson;
+        if (path) {
+          actions.setDone(path, node?.dataset.kgDone !== 'true');
+        }
+      }
+    });
+
+    app.commands.addCommand(CMD_SHOW_LESSONS, {
+      label: 'Show Lessons',
+      caption: 'Open the Lessons panel',
+      execute: () => app.shell.activateById(LESSONS_PANEL_ID)
+    });
+
+    app.shell.add(panel, 'left', { rank: 50 });
+    restorer?.add(panel, LESSONS_PANEL_ID);
+    renderPanel(panel.node, view(), actions);
+    void app.restored.then(() => discover());
+  }
+};
+
 export default [
   plugin,
   branding,
   themes,
   icons,
   themeToggle,
-  markdownPreview
+  markdownPreview,
+  courseNav
 ];

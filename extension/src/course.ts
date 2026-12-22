@@ -1,0 +1,329 @@
+/**
+ * The course as a whole: which notebooks are its lessons, in what order, and
+ * how far the learner has got through each. Nothing here touches the page or
+ * JupyterLab, so it can be tested on its own; coursenav.ts draws it and
+ * index.ts wires it up.
+ *
+ * Lessons are found in one of two ways:
+ * - a `course.json` at the top of the served folder:
+ *     { "title": "AI Engineering", "lessons": ["intro.ipynb", { "path": "rag/1.ipynb", "title": "RAG" }] }
+ * - otherwise every notebook (up to two folders deep) whose metadata marks it as a lesson:
+ *     "metadata": { "course": { "lesson": true, "title": "...", "minutes": 20 } }
+ *   in file-name order, so lesson-01, lesson-02, ... line up by themselves.
+ */
+import { isLesson, lessonSections } from './lesson';
+import { toSpeakableText } from './narration';
+
+/** One lesson of the course. */
+export interface ILessonInfo {
+  /** Path from the top of the served folder, as the contents API gives it. */
+  path: string;
+  title: string;
+  /** How long the lesson takes, when the lesson says so. */
+  minutes?: number;
+}
+
+/** What the learner has done in one lesson. */
+export interface ILessonProgress {
+  /** The furthest they have scrolled, from 0 to 1. */
+  fraction: number;
+  /** The cell at the top of the view when they were last there. */
+  cell: number;
+  /** When they were last there, in ms since 1970. */
+  seen: number;
+  done: boolean;
+}
+
+/** Progress by lesson path. */
+export type ProgressStore = Record<string, ILessonProgress>;
+
+export type LessonStatus = 'done' | 'started' | 'new';
+
+/** A lesson counts as read once the learner has scrolled this close to its end. */
+export const DONE_AT = 0.97;
+
+/** Folders never searched for lessons. */
+const SKIP_DIRS = /^(\.|_|node_modules$|__pycache__$|site-packages$)/;
+
+/** Whether a folder found while looking for lessons should be searched too. */
+export function searchFolder(name: string): boolean {
+  return !SKIP_DIRS.test(name);
+}
+
+/** "lesson-01_html-and-css.ipynb" -> "Lesson 01 html and css". */
+export function titleFromPath(path: string): string {
+  const base = path.split('/').pop() ?? path;
+  const stem = base.replace(/\.ipynb$/i, '').replace(/[-_]+/g, ' ').trim();
+  return stem ? stem[0].toUpperCase() + stem.slice(1) : 'Lesson';
+}
+
+/** Compare file paths the way people count: "lesson-2" before "lesson-10". */
+export function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+interface INotebookJSON {
+  metadata?: Record<string, unknown>;
+  cells?: ReadonlyArray<{ cell_type?: string; source?: string | string[] }>;
+}
+
+const joined = (source: string | string[] | undefined): string =>
+  Array.isArray(source) ? source.join('') : (source ?? '');
+
+/** "≈ 20 min", "20 minutes", "20-min": the number of minutes, if any. */
+export function minutesIn(text: string): number | undefined {
+  const m = /(\d{1,3})\s*[- ]?\s*min(ute)?s?\b/i.exec(toSpeakableText(text));
+  const n = m ? Number(m[1]) : NaN;
+  return n > 0 ? n : undefined;
+}
+
+/**
+ * What a notebook says about itself as a lesson, or null if it is not one.
+ * `force` reads it as a lesson even without the marker (course.json listed it).
+ * The title is the notebook's "course.title", else its first # or ## heading,
+ * else its file name; the minutes are "course.minutes", else a "20 min" in its
+ * first Markdown cell, as the course's title cards show.
+ */
+export function lessonFromNotebook(
+  path: string,
+  notebook: unknown,
+  force = false
+): ILessonInfo | null {
+  const nb = (notebook ?? {}) as INotebookJSON;
+  const meta = nb.metadata?.course as
+    | { title?: unknown; minutes?: unknown }
+    | undefined;
+  if (!force && !isLesson(meta)) {
+    return null;
+  }
+  const cells = (nb.cells ?? []).map(c => ({
+    type: c.cell_type ?? '',
+    source: joined(c.source)
+  }));
+  const title =
+    (typeof meta?.title === 'string' && meta.title.trim()) ||
+    lessonSections(cells)[0]?.title ||
+    titleFromPath(path);
+  let minutes =
+    typeof meta?.minutes === 'number' && meta.minutes > 0
+      ? meta.minutes
+      : undefined;
+  if (minutes === undefined) {
+    const first = cells.find(c => c.type === 'markdown');
+    minutes = first ? minutesIn(first.source) : undefined;
+  }
+  return minutes === undefined ? { path, title } : { path, title, minutes };
+}
+
+/** One lesson as course.json lists it. */
+export interface IManifestLesson {
+  path: string;
+  title?: string;
+  minutes?: number;
+}
+
+export interface IManifest {
+  title?: string;
+  lessons: IManifestLesson[];
+}
+
+/**
+ * Read a course.json. Paths are taken from the top of the served folder, with
+ * any leading "./" or "/" dropped. Returns null when the file says nothing usable.
+ */
+export function parseManifest(json: unknown): IManifest | null {
+  if (typeof json !== 'object' || json === null) {
+    return null;
+  }
+  const raw = json as { title?: unknown; lessons?: unknown };
+  if (!Array.isArray(raw.lessons)) {
+    return null;
+  }
+  const clean = (p: string) => p.trim().replace(/^(\.\/|\/)+/, '');
+  const lessons: IManifestLesson[] = [];
+  for (const item of raw.lessons) {
+    if (typeof item === 'string' && clean(item)) {
+      lessons.push({ path: clean(item) });
+    } else if (
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as { path?: unknown }).path === 'string' &&
+      clean((item as { path: string }).path)
+    ) {
+      const entry = item as { path: string; title?: unknown; minutes?: unknown };
+      const lesson: IManifestLesson = { path: clean(entry.path) };
+      if (typeof entry.title === 'string' && entry.title.trim()) {
+        lesson.title = entry.title.trim();
+      }
+      if (typeof entry.minutes === 'number' && entry.minutes > 0) {
+        lesson.minutes = entry.minutes;
+      }
+      lessons.push(lesson);
+    }
+  }
+  const title =
+    typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : undefined;
+  return title ? { title, lessons } : { lessons };
+}
+
+/** The learner's state in one lesson. */
+export function lessonStatus(progress: ILessonProgress | undefined): LessonStatus {
+  if (!progress) {
+    return 'new';
+  }
+  return progress.done ? 'done' : 'started';
+}
+
+/**
+ * Note a visit to a lesson: how far down it the learner is now and which cell
+ * is at the top. The furthest point is kept, so scrolling back up does not
+ * undo progress, and reaching the end marks the lesson done.
+ */
+export function recordVisit(
+  store: ProgressStore,
+  path: string,
+  fraction: number,
+  cell: number,
+  now: number
+): ProgressStore {
+  const before = store[path];
+  const f = Math.min(1, Math.max(0, Number.isFinite(fraction) ? fraction : 0));
+  const furthest = Math.max(before?.fraction ?? 0, f);
+  return {
+    ...store,
+    [path]: {
+      fraction: furthest,
+      cell: Math.max(0, Math.floor(cell) || 0),
+      seen: now,
+      done: (before?.done ?? false) || furthest >= DONE_AT
+    }
+  };
+}
+
+/** Mark a lesson done or not done by hand. Not done starts it over. */
+export function setDone(
+  store: ProgressStore,
+  path: string,
+  done: boolean,
+  now: number
+): ProgressStore {
+  const before = store[path];
+  if (!done) {
+    const rest = { ...store };
+    delete rest[path];
+    return rest;
+  }
+  return {
+    ...store,
+    [path]: { fraction: 1, cell: before?.cell ?? 0, seen: now, done: true }
+  };
+}
+
+/** Keep stored progress that looks right; drop anything malformed. */
+export function readStore(json: unknown): ProgressStore {
+  const store: ProgressStore = {};
+  if (typeof json !== 'object' || json === null) {
+    return store;
+  }
+  for (const [path, value] of Object.entries(json as Record<string, unknown>)) {
+    const v = value as Partial<ILessonProgress> | null;
+    if (
+      v &&
+      typeof v.fraction === 'number' &&
+      typeof v.cell === 'number' &&
+      typeof v.seen === 'number' &&
+      typeof v.done === 'boolean'
+    ) {
+      store[path] = {
+        fraction: v.fraction,
+        cell: v.cell,
+        seen: v.seen,
+        done: v.done
+      };
+    }
+  }
+  return store;
+}
+
+/** The numbers the course home and the Lessons panel show at the top. */
+export interface ICourseSummary {
+  total: number;
+  done: number;
+  /** Minutes left in lessons not done yet, when every one of them says. */
+  minutesLeft?: number;
+  /** The lesson to carry on with, or null once every lesson is done. */
+  next: ILessonInfo | null;
+  /** Whether `next` has been started (Resume) or not (Start). */
+  resume: boolean;
+}
+
+/**
+ * Where the learner should go next: the unfinished lesson they were in most
+ * recently, else the first one they have not started.
+ */
+export function summarize(
+  lessons: ReadonlyArray<ILessonInfo>,
+  store: ProgressStore
+): ICourseSummary {
+  const open = lessons.filter(l => !store[l.path]?.done);
+  let started: ILessonInfo | null = null;
+  for (const lesson of open) {
+    const p = store[lesson.path];
+    if (p && (!started || p.seen > store[started.path].seen)) {
+      started = lesson;
+    }
+  }
+  const next = started ?? open[0] ?? null;
+  const known = open.every(l => l.minutes !== undefined);
+  const summary: ICourseSummary = {
+    total: lessons.length,
+    done: lessons.length - open.length,
+    next,
+    resume: !!started
+  };
+  if (known && open.length) {
+    summary.minutesLeft = open.reduce((sum, l) => sum + (l.minutes ?? 0), 0);
+  }
+  return summary;
+}
+
+/** "about 45 min", "about 1 h 20 min", "about 2 h". */
+export function durationLabel(minutes: number): string {
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) {
+    return `about ${m} min`;
+  }
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest ? `about ${h} h ${rest} min` : `about ${h} h`;
+}
+
+/** "Good morning" before noon, "Good afternoon" until six, then "Good evening". */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) {
+    return 'Good morning';
+  }
+  if (hour >= 12 && hour < 18) {
+    return 'Good afternoon';
+  }
+  return 'Good evening';
+}
+
+/** "Lesson 3 of 8". `index` counts from zero. */
+export function lessonNumber(index: number, total: number): string {
+  return `Lesson ${index + 1} of ${total}`;
+}
+
+/** The course's name: course.json's title, else the served folder's name. */
+export function courseTitle(manifestTitle: string | undefined, serverRoot: string): string {
+  if (manifestTitle) {
+    return manifestTitle;
+  }
+  const folder = serverRoot
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop();
+  return folder && !/^[A-Za-z]:$/.test(folder) && folder !== '~'
+    ? titleFromPath(folder)
+    : 'Your course';
+}
