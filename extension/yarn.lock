@@ -1656,7 +1656,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jupyterlab/statusbar@npm:^4.7.0":
+"@jupyterlab/statusbar@npm:^4.0.0, @jupyterlab/statusbar@npm:^4.7.0":
   version: 4.7.0
   resolution: "@jupyterlab/statusbar@npm:4.7.0"
   dependencies:
@@ -5342,6 +5342,7 @@ __metadata:
     "@jupyterlab/filebrowser": ^4.0.0
     "@jupyterlab/notebook": ^4.0.0
     "@jupyterlab/settingregistry": ^4.0.0
+    "@jupyterlab/statusbar": ^4.0.0
     "@jupyterlab/ui-components": ^4.0.0
     "@lumino/widgets": ^2.0.0
     "@types/jest": ^30.0.0

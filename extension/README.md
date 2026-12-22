@@ -13,6 +13,11 @@ Around the course:
   lessons, files and commands
 - **Simple / Full mode**: Simple hides the tools a learner does not need; Full brings back all of
   JupyterLab
+- **Friendlier notebook toolbar** in Simple mode: labelled **Run all** (it becomes **Stop** while code
+  runs) and **Restart** buttons, the rest in a **⋯** menu, and a kernel pill ("Python ready",
+  "Running…", "Disconnected – reconnect") in place of the kernel name and circle
+- **Plain status bar** in Simple mode: "Saved 10 s ago · Lesson 1 of 8 · 3 of 8 cells run" in place
+  of the stock numbers and icons
 - **Reading themes**: Light, Sepia, Sage and Dark (see [Themes](#themes))
 - **Markdown preview** as its own tab, from the right-click menu of markdown files and tabs
 - **Update notice** once per new koolGee version, when run inside koolGee
