@@ -2,6 +2,7 @@ import {
   errorLine,
   explainError,
   formatInline,
+  hasCopyableText,
   outputsText,
   plainTraceback,
   stripAnsi
@@ -72,6 +73,30 @@ describe('errorLine', () => {
     ).toBe(6);
   });
 
+  it('skips frames of a function defined in another cell', () => {
+    const tb = [
+      'Cell In[5], line 2\n      1 x = 5\n----> 2 f()',
+      'Cell In[1], line 1, in f()\n----> 1 def f(): return 1 / 0',
+      'ZeroDivisionError: division by zero'
+    ];
+    expect(errorLine(tb)).toBe(2);
+  });
+
+  it('does not take a line from code a library made under "<string>"', () => {
+    const tb =
+      'Traceback (most recent call last):\n' +
+      '  File "<exec>", line 4, in <module>\n' +
+      '  File "<string>", line 3, in __init__\n' +
+      'TypeError: bad';
+    expect(errorLine(tb)).toBe(4);
+  });
+
+  it('takes the first unnumbered frame, the cell\'s own top level', () => {
+    const tb =
+      '  File "<exec>", line 7, in <module>\n  File "<exec>", line 2, in f\nZeroDivisionError: x';
+    expect(errorLine(tb)).toBe(7);
+  });
+
   it('gives null when the traceback names no line', () => {
     expect(errorLine(['KeyboardInterrupt: '])).toBeNull();
     expect(errorLine([])).toBeNull();
@@ -130,7 +155,10 @@ describe('explainError', () => {
   it('names the missing package and how to install it', () => {
     const help = explainError('ModuleNotFoundError', "No module named 'sklearn.linear_model'");
     expect(help.summary).toBe("The package `sklearn` isn't installed.");
-    expect(help.hint).toContain('%pip install sklearn');
+    expect(help.hint).toContain('%pip install scikit-learn');
+    expect(explainError('ModuleNotFoundError', "No module named 'pandas'").hint).toContain(
+      '%pip install pandas'
+    );
   });
 
   it('explains missing keys, positions and attributes', () => {
@@ -180,6 +208,20 @@ describe('outputsText', () => {
     expect(text).toContain("NameError: name 'pirce' is not defined");
     expect(text).not.toContain('\u001b');
     expect(text.endsWith('\n')).toBe(false);
+  });
+
+  it('leaves out the stand-in text of a picture but keeps a table\'s', () => {
+    expect(hasCopyableText('display_data', ['image/png', 'text/plain'])).toBe(false);
+    expect(hasCopyableText('execute_result', ['text/html', 'text/plain'])).toBe(true);
+    expect(hasCopyableText('stream', [])).toBe(true);
+    expect(
+      outputsText([
+        {
+          output_type: 'display_data',
+          data: { 'image/png': 'x', 'text/plain': '<Figure size 640x480 with 1 Axes>' }
+        }
+      ])
+    ).toBe('');
   });
 
   it('is empty when there is nothing to copy', () => {

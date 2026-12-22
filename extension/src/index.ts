@@ -100,6 +100,7 @@ import {
   errorLine,
   explainError,
   formatInline,
+  hasCopyableText,
   IErrorOutput,
   IOutputLike,
   outputsText
@@ -978,7 +979,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     function watchOutputs(cell: CodeCell): void {
       cell.model.outputs.changed.connect(() => scheduleOutputs(cell));
-      void cell.ready.then(() => scheduleOutputs(cell));
+      void cell.ready.then(() => {
+        if (cell.isDisposed) {
+          return;
+        }
+        // Also when "Show more outputs" draws the ones past JupyterLab's limit.
+        cell.outputArea.outputLengthChanged.connect(() => scheduleOutputs(cell));
+        scheduleOutputs(cell);
+      });
     }
 
     /** Streamed output changes many times a second; draw once per frame. */
@@ -1001,18 +1009,24 @@ const plugin: JupyterFrontEndPlugin<void> = {
       let copyable = false;
       for (let i = 0; i < outputs.length; i++) {
         const out = outputs.get(i);
-        if (out.type === 'stream' || out.type === 'error' || out.data['text/plain']) {
+        if (hasCopyableText(out.type, Object.keys(out.data))) {
           copyable = true;
         }
         if (out.type !== 'error') {
           continue;
         }
-        // A waiting input() box can sit among the children; then they no
-        // longer line up with the outputs, and the error is drawn next time.
-        const host = children.length === outputs.length
-          ? children[i]?.node.querySelector<HTMLElement>('.jp-OutputArea-output')
-          : null;
-        if (host && !host.querySelector(':scope > .kg-err')) {
+        // The first children match the outputs one to one. Past JupyterLab's
+        // limit of outputs shown there are no more (a "show more" marker
+        // instead), and an input() box can follow them: the mime type check
+        // makes sure this child really shows an error.
+        const host = children[i]?.node.querySelector<HTMLElement>(
+          ':scope > .jp-OutputArea-output'
+        );
+        if (
+          host &&
+          host.dataset.mimeType === 'application/vnd.jupyter.stderr' &&
+          !host.querySelector(':scope > .kg-err')
+        ) {
           const box = errorBox(host, out.toJSON() as unknown as IErrorOutput);
           host.prepend(box);
           // JupyterLab redraws an output in place (for one, when a reopened

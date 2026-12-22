@@ -209,7 +209,7 @@
     display: none;
   }
 
-  .kg-err-folded > pre {
+  .kg-err-folded:has(> .kg-err) > pre {
     display: block;
   }
 }

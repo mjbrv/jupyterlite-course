@@ -37,42 +37,62 @@ export function plainTraceback(traceback: readonly string[]): string {
 
 /**
  * The line of the cell where the error happened, or null when the traceback
- * does not say. The last cell frame wins: when the cell calls a function the
- * cell defines, the error is on the line inside that function.
+ * does not say.
+ *
+ * IPython names each cell's frames by its run number ("Cell In[3]"). The first
+ * such frame is the cell that ran; of its frames the last wins, so when the
+ * cell calls a function it defines, the line is the one inside that function.
+ * Frames of other cells (a function defined earlier) are skipped: their line
+ * numbers belong to that other cell.
+ *
+ * Kernels without IPython (Pyodide's "<exec>") do not number their cells, so
+ * there the first such frame is taken: it is the cell's own top level.
  */
 export function errorLine(traceback: readonly string[] | string): number | null {
-  const lines = (typeof traceback === 'string' ? stripAnsi(traceback) : plainTraceback(traceback)).split(
-    '\n'
-  );
-  let found: number | null = null;
+  const lines = (
+    typeof traceback === 'string' ? stripAnsi(traceback) : plainTraceback(traceback)
+  ).split('\n');
+  const cellFrames: { run: string; line: number }[] = [];
+  let plain: number | null = null;
   for (let i = 0; i < lines.length; i++) {
     const text = lines[i];
     // IPython 8: "Cell In[3], line 2" (also "Cell In[3], line 5, in f(x)").
-    let m = /\bCell In ?\[\s*\d*\s*\], line (\d+)/.exec(text);
+    let m = /\bCell In ?\[\s*(\d*)\s*\], line (\d+)/.exec(text);
     // IPython 7.30 to 8.0: "Input In [3], in <cell line: 2>()".
-    m ??= /\bInput In ?\[\s*\d*\s*\].*<cell line: (\d+)>/.exec(text);
-    // Plain Python and other kernels: File "<exec>", line 2 (Pyodide), "<cell>", …
-    m ??= /File "<(?:ipython-input-[^>]*|cell|exec|stdin|input|string)>", line (\d+)/.exec(
-      text
-    );
+    m ??= /\bInput In ?\[\s*(\d*)\s*\].*<cell line: (\d+)>/.exec(text);
+    // Older IPython, as a plain frame: File "<ipython-input-3-…>", line 2.
+    m ??= /File "<ipython-input-(\d+)-[^>]*>", line (\d+)/.exec(text);
     if (m) {
-      found = Number(m[1]);
+      cellFrames.push({ run: m[1], line: Number(m[2]) });
       continue;
     }
     // Older IPython: "<ipython-input-3-…> in <module>", then "----> 2 code".
-    if (/<ipython-input-[^>]*>/.test(text)) {
+    const old = /<ipython-input-(\d+)-[^>]*>/.exec(text);
+    if (old) {
       // The frame's code lines are indented; the arrow line starts with dashes.
       for (let j = i + 1; j < lines.length; j++) {
         const arrow = /^-+> ?(\d+)/.exec(lines[j]);
         if (arrow) {
-          found = Number(arrow[1]);
+          cellFrames.push({ run: old[1], line: Number(arrow[1]) });
           break;
         }
         if (/^\S/.test(lines[j])) {
           break;
         }
       }
+      continue;
     }
+    // Other kernels: File "<exec>", line 2 (Pyodide), "<cell>", "<stdin>".
+    // Not "<string>": libraries such as dataclasses make code under that name.
+    const p = /File "<(?:cell|exec|stdin|input)>", line (\d+)/.exec(text);
+    if (p && plain === null) {
+      plain = Number(p[1]);
+    }
+  }
+  let found = plain;
+  if (cellFrames.length) {
+    const run = cellFrames[0].run;
+    found = cellFrames.filter(f => f.run === run).pop()!.line;
   }
   return found !== null && found > 0 ? found : null;
 }
@@ -232,6 +252,29 @@ function syntaxError(evalue: string): IErrorHelp {
   };
 }
 
+/** Packages that are imported under one name and installed under another. */
+const PIP_NAMES: { [name: string]: string } = {
+  sklearn: 'scikit-learn',
+  cv2: 'opencv-python',
+  PIL: 'pillow',
+  yaml: 'pyyaml',
+  bs4: 'beautifulsoup4',
+  dateutil: 'python-dateutil',
+  dotenv: 'python-dotenv',
+  docx: 'python-docx',
+  pptx: 'python-pptx',
+  skimage: 'scikit-image',
+  Crypto: 'pycryptodome',
+  serial: 'pyserial',
+  usb: 'pyusb',
+  attr: 'attrs',
+  jwt: 'PyJWT',
+  OpenSSL: 'pyOpenSSL',
+  magic: 'python-magic',
+  win32api: 'pywin32',
+  google: 'google-api-python-client'
+};
+
 /** A short explanation of an error, for someone learning Python. */
 export function explainError(ename: string, evalue: string): IErrorHelp {
   const value = evalue ?? '';
@@ -348,10 +391,11 @@ export function explainError(ename: string, evalue: string): IErrorHelp {
     case 'ModuleNotFoundError':
       m = /No module named '([^']+)'/.exec(value);
       if (m) {
-        const pkg = m[1].split('.')[0];
+        const name = m[1].split('.')[0];
+        const pkg = PIP_NAMES[name] ?? name;
         return {
-          summary: `The package \`${pkg}\` isn't installed.`,
-          hint: `Install it by running \`%pip install ${pkg}\` in a cell, then run this cell again. (Some packages install under another name.)`
+          summary: `The package \`${name}\` isn't installed.`,
+          hint: `Install it by running \`%pip install ${pkg}\` in a cell, then run this cell again.`
         };
       }
       break;
@@ -438,6 +482,18 @@ export interface IOutputLike {
   traceback?: string[];
 }
 
+/**
+ * Whether an output has text worth copying. A picture's text/plain is only a
+ * stand-in such as "<Figure size 640x480 with 1 Axes>", so it does not count;
+ * a table's does, since its text/plain is the table.
+ */
+export function hasCopyableText(type: string, mimes: readonly string[]): boolean {
+  if (type === 'stream' || type === 'error') {
+    return true;
+  }
+  return mimes.includes('text/plain') && !mimes.some(m => m.startsWith('image/'));
+}
+
 function joinText(value: unknown): string {
   if (Array.isArray(value)) {
     return value.join('');
@@ -459,6 +515,9 @@ export function outputsText(outputs: readonly IOutputLike[]): string {
         break;
       case 'execute_result':
       case 'display_data': {
+        if (!hasCopyableText(out.output_type, Object.keys(out.data ?? {}))) {
+          break;
+        }
         const text = joinText(out.data?.['text/plain']);
         if (text) {
           parts.push(text.endsWith('\n') ? text : text + '\n');
