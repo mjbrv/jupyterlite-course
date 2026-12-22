@@ -99,10 +99,20 @@ test('brings the stock toolbar back in Full mode', async ({ page }) => {
   await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
     timeout: 60_000
   });
-  await page.evaluate(() => (document.body.dataset.kgMode = 'full'));
+  // Turn Simple mode off the way a learner would, from the ☰ menu.
+  await page.locator('.kg-cb-menu').click();
+  await page.locator('.lm-Menu-item', { hasText: 'Simple Mode' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-mode', 'full');
   const toolbar = page.locator('.jp-NotebookPanel-toolbar');
   await expect(toolbar.locator('.jp-Toolbar-kernelName')).toBeVisible();
   await expect(toolbar.locator('.kg-tb-runall')).toBeHidden();
   await expect(toolbar.locator('.kg-kernel-pill')).toBeHidden();
   await expect(page.locator('.kg-plain-status')).toBeHidden();
+
+  // And back on from the View menu, where it lives in Full mode.
+  await page.locator('#jp-menu-panel .lm-MenuBar-itemLabel', { hasText: 'View' }).click();
+  await page.locator('.lm-Menu-item', { hasText: 'Simple Mode' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-mode', 'simple');
+  await expect(toolbar.locator('.kg-tb-runall')).toBeVisible();
+  await expect(toolbar.locator('.jp-Toolbar-kernelName')).toBeHidden();
 });

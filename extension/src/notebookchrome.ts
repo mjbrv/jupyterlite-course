@@ -130,6 +130,7 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
     };
 
     const runAll = (panel: NotebookPanel): Widget => {
+      const ctx = panel.sessionContext;
       const node = button('kg-tb-runall', '');
       let busy = false;
       const draw = () => {
@@ -144,9 +145,19 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
       });
       node.addEventListener('click', () => {
         if (busy) {
-          void panel.sessionContext.session?.kernel?.interrupt();
+          void ctx.session?.kernel?.interrupt();
+        } else if (pillState(ctx.kernelDisplayStatus, ctx.hasNoKernel, '').kind === 'none') {
+          // With "No Kernel" picked, JupyterLab skips cells (or most of them,
+          // while it starts a kernel of its own) without a word: offer the
+          // kernel picker, and run everything once a kernel is chosen.
+          void run(panel, 'notebook:change-kernel').then(async () => {
+            await ctx.ready;
+            if (!ctx.hasNoKernel) {
+              await run(panel, 'notebook:run-all-cells');
+            }
+          });
         } else {
-          void NotebookActions.runAll(panel.content, panel.sessionContext);
+          void run(panel, 'notebook:run-all-cells');
         }
       });
       return new Widget({ node });
@@ -163,12 +174,16 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
       const node = button('kg-tb-more', 'More: run one cell, add or move cells, change cell type, save');
       node.textContent = '⋯';
       node.setAttribute('aria-haspopup', 'menu');
+      // One menu per panel, filled again on each open.
+      const menu = new Menu({ commands });
+      menu.addClass('kg-tb-menu');
+      menu.aboutToClose.connect(() => node.setAttribute('aria-expanded', 'false'));
+      panel.disposed.connect(() => menu.dispose());
       node.addEventListener('click', () => {
         if (tracker.currentWidget !== panel) {
           app.shell.activateById(panel.id);
         }
-        const menu = new Menu({ commands });
-        menu.addClass('kg-tb-menu');
+        menu.clearItems();
         for (const id of MORE_COMMANDS) {
           if (id === null) {
             menu.addItem({ type: 'separator' });
@@ -178,7 +193,6 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
         }
         const rect = node.getBoundingClientRect();
         node.setAttribute('aria-expanded', 'true');
-        menu.aboutToClose.connect(() => node.setAttribute('aria-expanded', 'false'));
         menu.open(rect.left, rect.bottom + 4);
       });
       return new Widget({ node });
@@ -188,7 +202,6 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
       const ctx = panel.sessionContext;
       const node = button('kg-kernel-pill', '');
       node.innerHTML = '<span class="kg-kernel-dot" aria-hidden="true"></span><span class="kg-kernel-text"></span>';
-      node.setAttribute('aria-live', 'polite');
       const text = node.querySelector('.kg-kernel-text') as HTMLElement;
       let language: string | undefined;
       let busyShown = false;
@@ -208,13 +221,17 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
       };
       const readLanguage = async () => {
         const kernel = ctx.session?.kernel;
-        language = undefined;
+        let found: string | undefined;
         try {
-          const spec = kernel ? await kernel.spec : undefined;
-          language = spec?.language;
+          found = kernel ? (await kernel.spec)?.language : undefined;
         } catch {
           // Unknown language: the display name is used.
         }
+        // Another kernel may have been picked while this one's spec loaded.
+        if (ctx.session?.kernel !== kernel) {
+          return;
+        }
+        language = found;
         draw();
       };
       ctx.statusChanged.connect(draw);
@@ -232,7 +249,8 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
             ctx.session?.kernel?.reconnect()
           );
         } else if (action === 'restart') {
-          void ctx.restartKernel();
+          // If the dead kernel cannot start again, let the learner pick one.
+          ctx.restartKernel().catch(() => run(panel, 'notebook:change-kernel'));
         } else {
           void run(panel, 'notebook:change-kernel');
         }
@@ -259,6 +277,15 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
     }
   }
 };
+
+/**
+ * The widget in front of the main area. Until something there has had focus
+ * (right after the page loads, say), JupyterLab has no current widget, so
+ * the visible tab stands in.
+ */
+function frontWidget(app: JupyterFrontEnd): Widget | null {
+  return app.shell.currentWidget ?? [...app.shell.widgets('main')].find(m => m.isVisible) ?? null;
+}
 
 /** A document's context, as far as the status bar needs it. */
 interface IDocContext {
@@ -298,10 +325,7 @@ export function addPlainStatus(
   const ran = new WeakMap<NotebookPanel, Set<string>>();
 
   const refresh = () => {
-    // Until something in the main area has had focus (right after the page
-    // loads, say), JupyterLab has no current widget: use the tab in front.
-    const w =
-      app.shell.currentWidget ?? [...app.shell.widgets('main')].find(m => m.isVisible) ?? null;
+    const w = frontWidget(app);
     const ctx = contextOf(w);
     if (!ctx) {
       item.node.textContent = '';
@@ -356,7 +380,7 @@ export function addPlainStatus(
       ran.set(panel, (set = new Set()));
     }
     set.add(cell.model.id);
-    if (panel === app.shell.currentWidget) {
+    if (panel === frontWidget(app)) {
       refresh();
     }
   });
@@ -382,13 +406,8 @@ export function addPlainStatus(
     rank: -1
   });
   app.shell.currentChanged?.connect(refresh);
-  window.setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      refresh();
-    }
-  }, 5000);
-
-  // Tag every status item, including later ones, with its id for the CSS.
+  // Tag every status item with its id for the CSS; again on every tick, so
+  // items that extensions register later are tagged too.
   const tag = () => {
     const all = (statusBar as unknown as { _statusItems?: Record<string, { item: Widget }> })._statusItems;
     for (const [id, s] of Object.entries(all ?? {})) {
@@ -397,8 +416,13 @@ export function addPlainStatus(
   };
   void app.restored.then(() => {
     tag();
-    window.setTimeout(tag, 2000);
     refresh();
   });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      tag();
+      refresh();
+    }
+  }, 5000);
   return { refresh };
 }

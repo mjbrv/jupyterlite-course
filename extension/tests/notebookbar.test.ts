@@ -25,16 +25,25 @@ describe('pillState', () => {
     ['restarting', 'restarting', 'Restarting…', 'change'],
     ['autorestarting', 'restarting', 'Restarting…', 'change'],
     ['disconnected', 'disconnected', 'Disconnected – reconnect', 'reconnect'],
-    ['dead', 'disconnected', 'Stopped – restart', 'restart']
+    ['dead', 'disconnected', 'Stopped – restart', 'restart'],
+    ['terminating', 'starting', 'Stopping…', 'change']
   ])('status "%s" is %s: "%s"', (status, kind, text, action) => {
     const s = pillState(status, false, 'Python', 'Python 3 (ipykernel)');
     expect([s.kind, s.text, s.action]).toEqual([kind, text, action]);
   });
 
-  it('asks for a kernel when none is chosen, whatever the status', () => {
-    const s = pillState('idle', true, 'Python');
-    expect(s.kind).toBe('none');
-    expect(s.action).toBe('change');
+  it('asks for a kernel when none is chosen', () => {
+    for (const status of ['unknown', 'idle']) {
+      const s = pillState(status, true, 'Python');
+      expect(s.kind).toBe('none');
+      expect(s.action).toBe('change');
+    }
+  });
+
+  it('says starting, not "no kernel", while the notebook loads', () => {
+    for (const status of ['', 'initializing', 'starting']) {
+      expect(pillState(status, true, 'Python').text).toBe('Starting Python…');
+    }
   });
 });
 

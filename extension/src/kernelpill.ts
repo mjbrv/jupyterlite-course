@@ -38,7 +38,7 @@ export function kernelLabel(language: string | undefined, displayName: string | 
  * The pill for a notebook. `status` is the session's kernelDisplayStatus,
  * which mixes the kernel's own status ("idle", "busy", "dead", …) with the
  * connection's ("connecting", "disconnected"); `noKernel` is true when the
- * learner picked "No Kernel".
+ * learner picked "No Kernel" (and, briefly, while the notebook loads).
  */
 export function pillState(
   status: string,
@@ -47,7 +47,10 @@ export function pillState(
   displayName = label
 ): IPillState {
   const change = `${displayName} — click to change the kernel`;
-  if (noKernel) {
+  // Until the first kernel connects JupyterLab names it "No Kernel" too, so
+  // "no kernel" only counts once the notebook is past loading.
+  const loading = status === '' || status === 'initializing' || status === 'starting';
+  if (noKernel && !loading) {
     return {
       kind: 'none',
       text: 'No kernel – choose one',
@@ -82,8 +85,10 @@ export function pillState(
         title: `Lost touch with ${displayName}; click to reconnect`,
         action: 'reconnect'
       };
+    case 'terminating':
+      return { kind: 'starting', text: 'Stopping…', title: `${displayName} is shutting down`, action: 'change' };
     default:
-      // "", "initializing", "unknown", "starting", "connecting", "terminating".
+      // "", "initializing", "unknown", "starting", "connecting".
       return { kind: 'starting', text: `Starting ${label}…`, title: change, action: 'change' };
   }
 }
