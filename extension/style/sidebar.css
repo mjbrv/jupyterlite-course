@@ -1,0 +1,105 @@
+/* ==========================================================================
+   Labelled left sidebar (see src/sidebar.ts). In Simple mode, unless folded,
+   each icon has its name beside it. Full mode keeps the stock icon-only bar.
+   ========================================================================== */
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left {
+  min-width: 112px !important;
+  max-width: 112px !important;
+}
+
+/* A tab stacks its icon and (empty) label in a column: lay it out as a row
+   of icon and name instead. */
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left .lm-TabBar-tab {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+  min-width: 0;
+  max-width: none;
+}
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left
+  .lm-TabBar-tab
+  > .lm-TabBar-tabIcon {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left
+  .lm-TabBar-tab
+  > .lm-TabBar-tabLabel {
+  display: none;
+}
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .jp-SideBar.jp-mod-left .lm-TabBar-tab::after {
+  content: attr(data-kg-label);
+  /* JupyterLab draws the open tab's marker with this same ::after. */
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  background: none;
+  border: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+}
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on']
+  .jp-SideBar.jp-mod-left
+  .lm-TabBar-tab.lm-mod-current::after {
+  font-weight: 600;
+  color: var(--jp-brand-color1);
+}
+
+/* The fold button sits at the bottom of the bar. */
+.kg-sidebar-fold {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--jp-ui-font-color2);
+  cursor: pointer;
+}
+
+.kg-sidebar-fold:hover {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+  color: var(--jp-ui-font-color1);
+}
+
+.kg-sidebar-fold:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+body[data-kg-sidebar-labels='off'] .kg-sidebar-fold svg {
+  transform: rotate(180deg);
+}
+
+body[data-kg-mode='simple'][data-kg-sidebar-labels='on'] .kg-sidebar-fold {
+  left: auto;
+  right: 6px;
+  transform: none;
+}
+
+/* Full mode is stock JupyterLab: no labels, so nothing to fold. */
+body:not([data-kg-mode='simple']) .kg-sidebar-fold {
+  display: none;
+}

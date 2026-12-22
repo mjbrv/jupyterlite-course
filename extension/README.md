@@ -9,6 +9,13 @@ Around the course:
 - **Course home** at the top of the launcher: a card to continue where you left off, and a card per
   lesson with its progress. Lessons come from a `course.json` or from notebooks marked as lessons
 - **Lessons panel** in the left side bar, listing the course's lessons and how far you are in each
+- **Mark lesson complete** card at the end of every lesson: reaching the end shows how far you read,
+  but a lesson counts as done only when you press the button (or right-click it in the Lessons panel →
+  **Lesson: Mark as Done**). Once done, the card offers the next lesson not done yet, or the course
+  home when every lesson is, and a **Mark as not done** link
+- **Labelled side bar** in Simple mode: each icon on the left carries its name (Lessons, Files,
+  Running, Contents…). The chevron at the bottom folds it back to icons; View → **Sidebar Labels** does
+  the same. The choice is kept in the browser
 - **Command bar** across the top: the menu, a course and lesson breadcrumb, and **Ctrl K** search over
   lessons, files and commands
 - **Simple / Full mode**: Simple hides the tools a learner does not need; Full brings back all of

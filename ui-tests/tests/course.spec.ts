@@ -53,3 +53,48 @@ test('marks a lesson done from its right-click menu', async ({ page }) => {
   await expect(row).toContainText('Done');
   await expect(page.locator('.kg-panel-sub')).toContainText('1 done');
 });
+
+test('marks a lesson complete from the button at its end, not by scrolling', async ({
+  page
+}) => {
+  await open(page);
+  await page.locator('.kg-lesson-button', { hasText: LESSON }).click();
+  const notebook = page.locator('.jp-NotebookPanel:not(.lm-mod-hidden)');
+  const end = notebook.locator('.kg-lesson-end');
+  await end.scrollIntoViewIfNeeded();
+  await expect(end).toContainText('You reached the end of this lesson.');
+  // Reaching the end alone does not count as done.
+  const row = page.locator('.kg-lesson-button', { hasText: LESSON });
+  await page.waitForTimeout(800);
+  await expect(row).not.toContainText('Done');
+
+  await end.getByRole('button', { name: 'Mark lesson complete' }).click();
+  await expect(end).toContainText('Lesson complete');
+  await expect(row).toContainText('Done');
+
+  // And back again.
+  await end.getByRole('button', { name: 'Mark as not done' }).click();
+  await expect(end.getByRole('button', { name: 'Mark lesson complete' })).toBeVisible();
+  await expect(row).not.toContainText('Done');
+});
+
+test('labels the sidebar icons and folds them away', async ({ page }) => {
+  await open(page);
+  const bar = page.locator('.jp-SideBar.jp-mod-left');
+  await expect(bar.locator('.lm-TabBar-tab[data-id="filebrowser"]')).toHaveAttribute(
+    'data-kg-label',
+    'Files'
+  );
+  const wide = (await bar.boundingBox())!.width;
+  expect(wide).toBeGreaterThan(90);
+
+  await bar.locator('.kg-sidebar-fold').click();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-sidebar-labels', 'off');
+  await expect.poll(async () => (await bar.boundingBox())!.width).toBeLessThan(40);
+
+  // Folded stays folded after a reload.
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-kg-sidebar-labels', 'off');
+  await bar.locator('.kg-sidebar-fold').click();
+  await expect.poll(async () => (await bar.boundingBox())!.width).toBeGreaterThan(90);
+});

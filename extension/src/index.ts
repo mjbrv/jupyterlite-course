@@ -121,6 +121,8 @@ import {
   updateNotice
 } from './updates';
 import { buildCommandBar, SearchBox } from './commandbar';
+import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
+import { lessonEnd, renderLessonEnd } from './lessonend';
 import { addPlainStatus, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import {
@@ -2767,6 +2769,7 @@ const simpleMode: JupyterFrontEndPlugin<void> = {
       if (view) {
         view.addItem({ type: 'separator' });
         view.addItem({ command: CMD_SIMPLE_MODE });
+        view.addItem({ command: CMD_SIDEBAR_LABELS });
       }
     });
   }
@@ -2890,8 +2893,59 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         });
         relabelLaunchers();
         updateCrumbs();
+        drawLessonEnds();
       });
     }
+
+    // ----- "Mark lesson complete" at the end of every lesson -----
+    const lessonEnds = new Map<NotebookPanel, HTMLElement>();
+    /**
+     * Put the card at the end of each open lesson (just before the notebook's
+     * "click to add a cell" footer) and draw it from the current progress;
+     * take it off notebooks that are no longer lessons.
+     */
+    function drawLessonEnds(): void {
+      tracker.forEach(nb => {
+        if (nb.isDisposed || !nb.context.isReady) {
+          return;
+        }
+        const path = nb.context.path;
+        let host = lessonEnds.get(nb);
+        if (!lessons.some(l => l.path === path)) {
+          host?.remove();
+          lessonEnds.delete(nb);
+          return;
+        }
+        if (!host) {
+          host = document.createElement('div');
+          host.className = 'kg-lesson-end';
+          host.setAttribute('role', 'region');
+          host.setAttribute('aria-label', 'End of lesson');
+          lessonEnds.set(nb, host);
+          nb.disposed.connect(() => lessonEnds.delete(nb));
+        }
+        const outer = nb.content.outerNode;
+        const footer = outer.querySelector(':scope > .jp-Notebook-footer');
+        if (host.parentElement !== outer) {
+          outer.insertBefore(host, footer);
+        }
+        if (host.dataset.path !== path) {
+          // Renamed: the buttons must act on the new path.
+          host.dataset.path = path;
+          delete host.dataset.key;
+        }
+        renderLessonEnd(host, lessonEnd(lessons, progress, path), {
+          setDone: done => actions.setDone(path, done),
+          open: next => actions.open(next, false),
+          home: () => actions.home()
+        });
+      });
+    }
+    tracker.widgetAdded.connect((_, nb) => {
+      void nb.context.ready.then(() => nb.revealed).then(() => drawLessonEnds());
+      // A rename can make a notebook a lesson, or stop it being one.
+      nb.context.pathChanged.connect(() => redraw());
+    });
 
     // ----- Finding the lessons -----
     let generation = 0;
@@ -3560,5 +3614,6 @@ export default [
   simpleMode,
   courseNav,
   notebookToolbar,
+  sidebarLabels,
   updateNoticePlugin
 ];
