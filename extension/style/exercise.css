@@ -1,0 +1,277 @@
+/* ==========================================================================
+   Exercise cells: the "Try it" head above the editor and the buttons,
+   hints, feedback and solution under it. index.ts (the "Exercise cells"
+   section) draws them; the author form is the dialog in exerciseform.ts.
+   Colours come from the --course-* variables in index.css.
+   ========================================================================== */
+
+/* Head and foot line up with the editor, right of the prompt column. */
+.kg-ex-head,
+.kg-ex-foot {
+  box-sizing: border-box;
+  padding-left: calc(var(--jp-cell-collapser-width) + var(--jp-cell-prompt-width));
+  padding-right: 4px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  line-height: 1.5;
+  color: var(--jp-ui-font-color1);
+}
+
+.kg-ex-head {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.kg-ex-foot {
+  padding-top: 6px;
+  padding-bottom: 4px;
+}
+
+/* The cell itself gets an accent edge, green once solved. */
+.jp-Cell.kg-ex-cell .jp-InputArea-editor {
+  border-left: 3px solid var(--course-accent);
+}
+
+.jp-Cell.kg-ex-cell.kg-ex-solved .jp-InputArea-editor {
+  border-left-color: var(--course-tip);
+}
+
+.kg-ex-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kg-ex-badge {
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 700;
+  color: var(--course-run-ink, var(--course-accent));
+  background: color-mix(in srgb, var(--course-accent) 14%, transparent);
+}
+
+.kg-ex-count {
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-ex-status {
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-ui-font-color2);
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 7%, transparent);
+}
+
+.kg-ex-status[data-state='solved'] {
+  color: var(--course-tip);
+  background: color-mix(in srgb, var(--course-tip) 14%, transparent);
+}
+
+.kg-ex-status[data-state='solved']::before {
+  content: '\2713\00a0';
+}
+
+.kg-ex-status[data-state='notyet'] {
+  color: var(--course-stop);
+  background: color-mix(in srgb, var(--course-stop) 12%, transparent);
+}
+
+.kg-ex-done {
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-ex-task {
+  margin: 6px 0 0;
+  font-size: var(--jp-content-font-size1, 14px);
+}
+
+.kg-ex-head code,
+.kg-ex-foot code {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: var(--jp-code-font-family);
+  font-size: 0.92em;
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+}
+
+/* ---------- Buttons ---------- */
+.kg-ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.kg-ex-spacer {
+  flex: 1;
+}
+
+.kg-ex-btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--jp-ui-font-size1);
+  font-weight: 600;
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+}
+
+.kg-ex-btn:hover {
+  background: var(--jp-layout-color2);
+}
+
+.kg-ex-btn:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+.kg-ex-btn.kg-ex-primary {
+  border-color: var(--course-accent);
+  /* The page colour on the accent: white on indigo in light themes, dark on
+     the paler indigo of dark themes. */
+  color: var(--jp-layout-color0);
+  background: var(--course-accent);
+}
+
+.kg-ex-btn.kg-ex-primary:hover {
+  background: color-mix(in srgb, var(--course-accent) 85%, #000);
+}
+
+.kg-ex-btn.kg-ex-primary[disabled] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.kg-ex-btn.kg-ex-quiet {
+  border-color: transparent;
+  font-weight: 500;
+  color: var(--jp-ui-font-color2);
+  background: none;
+}
+
+.kg-ex-btn.kg-ex-quiet:hover {
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color2);
+}
+
+/* ---------- Hints, feedback and the solution ---------- */
+.kg-ex-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+
+.kg-ex-note-label {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.kg-ex-hint {
+  background: color-mix(in srgb, var(--course-warn) 13%, transparent);
+}
+
+.kg-ex-hint .kg-ex-note-label {
+  color: color-mix(in srgb, var(--course-warn) 70%, var(--jp-ui-font-color1));
+}
+
+.kg-ex-feedback {
+  background: color-mix(in srgb, var(--course-stop) 9%, transparent);
+}
+
+.kg-ex-feedback .kg-ex-note-label {
+  color: var(--course-stop);
+}
+
+.kg-ex-feedback[data-solved='true'] {
+  background: color-mix(in srgb, var(--course-tip) 13%, transparent);
+}
+
+.kg-ex-feedback[data-solved='true'] .kg-ex-note-label {
+  color: var(--course-tip);
+}
+
+.kg-ex-solution {
+  margin-top: 6px;
+  padding: 6px 12px 8px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 8px;
+  background: var(--jp-layout-color1);
+}
+
+.kg-ex-solution-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.kg-ex-solution pre {
+  margin: 4px 0 0;
+  font-family: var(--jp-code-font-family);
+  font-size: var(--jp-code-font-size);
+  line-height: var(--jp-code-line-height);
+  white-space: pre-wrap;
+}
+
+/* ---------- The author form (a dialog) ---------- */
+.kg-ex-form {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 80vw);
+  font-family: var(--jp-ui-font-family);
+}
+
+.kg-ex-form label {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.kg-ex-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: var(--jp-border-radius);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  line-height: 1.5;
+  background: var(--jp-layout-color0);
+  resize: vertical;
+}
+
+.kg-ex-form textarea.kg-ex-form-code {
+  font-family: var(--jp-code-font-family);
+  font-size: var(--jp-code-font-size);
+}
+
+.kg-ex-form-help {
+  margin-top: 3px;
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-ex-form label.kg-ex-form-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-weight: 400;
+}
+
+@media print {
+  .kg-ex-actions {
+    display: none;
+  }
+}

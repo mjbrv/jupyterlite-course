@@ -25,10 +25,12 @@ import {
 } from '@jupyterlab/application';
 import {
   Clipboard,
+  Dialog,
   InputDialog,
   IThemeManager,
   IToolbarWidgetRegistry,
-  Notification
+  Notification,
+  showDialog
 } from '@jupyterlab/apputils';
 import { Cell, CodeCell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
@@ -119,6 +121,24 @@ import {
   updateNotice
 } from './updates';
 import { buildCommandBar, SearchBox } from './commandbar';
+import {
+  CheckOutcome,
+  doneLabel,
+  feedback,
+  hintButtonLabel,
+  IExercise,
+  IFeedback,
+  isSolved,
+  moveSolved,
+  readExercise,
+  readSolved,
+  setSolved,
+  solutionReady,
+  SolvedStore,
+  wrapCheck,
+  writeExercise
+} from './exercise';
+import { ExerciseForm } from './exerciseform';
 import { crumbs, MODE_KEY, readMode, showMenu, SIMPLE_HIDDEN_PANELS } from './mode';
 import { ISearchItem, splitPath } from './search';
 
@@ -769,6 +789,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
           }
           cell.model.metadataChanged.connect(() => {
             updateButton(panel, cell);
+            // An exercise added, changed or removed renumbers the others.
+            renderExercises(panel);
             // Narration added or removed: the toolbar button may come or go.
             render();
           });
@@ -788,12 +810,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
           void cell.ready.then(() => {
             if (!cell.isDisposed) {
               layoutSide(cell);
+              renderExercises(panel);
             }
           });
         }
         updateButton(panel, cell);
         updateRunBar(panel, cell);
       }
+      renderExercises(panel);
       render();
     }
 
@@ -1138,6 +1162,335 @@ const plugin: JupyterFrontEndPlugin<void> = {
         wrapper.append(btn);
       }
     }
+
+    // ----- Exercise cells -----
+    // A code cell set up as a "Try it" task (see exercise.ts). Above the
+    // editor: the task and where it stands. Under it: Check answer, the hints,
+    // the solution (after two tries) and Reset, with the feedback. Both parts
+    // are widgets of the cell's own layout, around its input row.
+
+    interface IExerciseState {
+      tries: number;
+      hints: number;
+      checking: boolean;
+      showSolution: boolean;
+      feedback: IFeedback | null;
+    }
+    interface IExerciseParts {
+      head: Widget;
+      foot: Widget;
+    }
+    const exerciseStates = new WeakMap<Cell, IExerciseState>();
+    const exerciseParts = new WeakMap<Cell, IExerciseParts>();
+    const solvedKey = (): string => `koolgee:exercises:${courseKey()}`;
+    let solved: SolvedStore = readSolved(loadJSON(solvedKey()));
+
+    function saveSolved(): void {
+      try {
+        window.localStorage.setItem(solvedKey(), JSON.stringify(solved));
+      } catch {
+        // Storage full or blocked: the exercise still shows as solved until reload.
+      }
+    }
+
+    // Another tab of the same course solved one: show it here too.
+    window.addEventListener('storage', ev => {
+      if (ev.key === solvedKey()) {
+        solved = readSolved(loadJSON(solvedKey()));
+        tracker.forEach(panel => renderExercises(panel));
+      }
+    });
+
+    function exerciseOf(cell: Cell): IExercise | null {
+      return cell.model.type === 'code' ? readExercise(cell.model.getMetadata(META_KEY)) : null;
+    }
+
+    function exerciseState(cell: Cell): IExerciseState {
+      let st = exerciseStates.get(cell);
+      if (!st) {
+        st = { tries: 0, hints: 0, checking: false, showSolution: false, feedback: null };
+        exerciseStates.set(cell, st);
+      }
+      return st;
+    }
+
+    const escapeHtml = (text: string): string =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    /** Task and hint text: `code` as code, line breaks kept. */
+    const richText = (text: string): string => formatInline(text).replace(/\n/g, '<br>');
+
+    function removeExerciseParts(cell: Cell): void {
+      const parts = exerciseParts.get(cell);
+      if (parts) {
+        parts.head.dispose();
+        parts.foot.dispose();
+        exerciseParts.delete(cell);
+      }
+      cell.node.classList.remove('kg-ex-cell', 'kg-ex-solved');
+    }
+
+    /** The head and foot of an exercise, made once and put around the input. */
+    function partsOf(panel: NotebookPanel, cell: Cell): IExerciseParts | null {
+      const layout = cell.layout as PanelLayout | null;
+      const parts = layout?.widgets ?? [];
+      const input = parts.findIndex(w => w.hasClass(INPUT_ROW_CLASS));
+      if (!layout || input < 0) {
+        // Not drawn yet; decorate draws it once the cell is ready.
+        return null;
+      }
+      let made = exerciseParts.get(cell);
+      if (!made) {
+        const head = new Widget();
+        head.addClass('kg-ex-head');
+        const foot = new Widget();
+        foot.addClass('kg-ex-foot');
+        foot.node.addEventListener('click', ev => {
+          const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+          if (!btn) {
+            return;
+          }
+          ev.preventDefault();
+          ev.stopPropagation();
+          exerciseAction(panel, cell, btn.dataset.act ?? '');
+        });
+        foot.node.addEventListener('dblclick', ev => ev.stopPropagation());
+        made = { head, foot };
+        exerciseParts.set(cell, made);
+      }
+      if (layout.widgets.indexOf(made.head) !== input - 1) {
+        layout.insertWidget(input, made.head);
+      }
+      const at = layout.widgets.findIndex(w => w.hasClass(INPUT_ROW_CLASS));
+      if (layout.widgets.indexOf(made.foot) !== at + 1) {
+        layout.insertWidget(at + 1, made.foot);
+      }
+      return made;
+    }
+
+    /** Draw every exercise in a notebook: their numbers and counts depend on each other. */
+    function renderExercises(panel: NotebookPanel): void {
+      if (panel.isDisposed) {
+        return;
+      }
+      const path = panel.context.path;
+      const cells = panel.content.widgets;
+      const exercises: { cell: Cell; ex: IExercise }[] = [];
+      for (const cell of cells) {
+        const ex = exerciseOf(cell);
+        if (ex) {
+          exercises.push({ cell, ex });
+        } else if (exerciseParts.has(cell) || cell.node.classList.contains('kg-ex-cell')) {
+          removeExerciseParts(cell);
+        }
+      }
+      const done = exercises.filter(e => isSolved(solved, path, e.cell.model.id)).length;
+      exercises.forEach(({ cell, ex }, i) => {
+        const parts = partsOf(panel, cell);
+        if (parts) {
+          drawExercise(cell, ex, parts, i + 1, exercises.length, done, path);
+        }
+      });
+    }
+
+    function drawExercise(
+      cell: Cell,
+      ex: IExercise,
+      parts: IExerciseParts,
+      number: number,
+      total: number,
+      done: number,
+      path: string
+    ): void {
+      const st = exerciseState(cell);
+      const isDone = isSolved(solved, path, cell.model.id);
+      cell.node.classList.add('kg-ex-cell');
+      cell.node.classList.toggle('kg-ex-solved', isDone);
+      const state = isDone
+        ? 'solved'
+        : st.checking
+          ? 'checking'
+          : st.feedback && !st.feedback.solved
+            ? 'notyet'
+            : 'new';
+      const stateLabel = {
+        solved: 'Solved',
+        checking: 'Checking…',
+        notyet: 'Not yet',
+        new: 'Not tried yet'
+      }[state];
+      parts.head.node.innerHTML =
+        '<div class="kg-ex-bar">' +
+        '<span class="kg-ex-badge"><span aria-hidden="true">\u270E</span> Try it</span>' +
+        `<span class="kg-ex-count">Exercise ${number} of ${total}</span>` +
+        `<span class="kg-ex-status" data-state="${state}">${stateLabel}</span>` +
+        (total > 1 ? `<span class="kg-ex-done">${doneLabel(done, total)}</span>` : '') +
+        '</div>' +
+        (ex.task ? `<p class="kg-ex-task">${richText(ex.task)}</p>` : '');
+
+      const hintLabel = hintButtonLabel(st.hints, ex.hints.length);
+      const offerSolution = solutionReady(ex, st.tries, isDone) && !st.showSolution;
+      let html =
+        '<div class="kg-ex-actions">' +
+        `<button type="button" class="kg-ex-btn kg-ex-primary" data-act="check"${st.checking ? ' disabled' : ''}>` +
+        (st.checking ? 'Checking…' : 'Check answer') +
+        '</button>' +
+        (hintLabel ? `<button type="button" class="kg-ex-btn" data-act="hint">${hintLabel}</button>` : '') +
+        (offerSolution
+          ? '<button type="button" class="kg-ex-btn" data-act="solution">Show solution</button>'
+          : '') +
+        '<span class="kg-ex-spacer"></span>' +
+        '<button type="button" class="kg-ex-btn kg-ex-quiet" data-act="reset" title="Put the starting code back">Reset</button>' +
+        '</div>';
+      for (let i = 0; i < Math.min(st.hints, ex.hints.length); i++) {
+        html +=
+          '<div class="kg-ex-note kg-ex-hint">' +
+          `<span class="kg-ex-note-label">Hint${ex.hints.length > 1 ? ` ${i + 1}` : ''}</span>` +
+          `<span>${richText(ex.hints[i])}</span></div>`;
+      }
+      const fb = st.feedback;
+      if (fb && !st.checking) {
+        html +=
+          `<div class="kg-ex-note kg-ex-feedback" data-solved="${fb.solved}" role="status">` +
+          `<span class="kg-ex-note-label">${fb.solved ? '\u2713 Solved' : 'Not yet'}</span>` +
+          `<span>${richText(fb.message)}</span></div>`;
+      }
+      if (st.showSolution && ex.solution.trim()) {
+        html +=
+          '<div class="kg-ex-solution">' +
+          '<div class="kg-ex-solution-head"><span>Solution</span>' +
+          '<button type="button" class="kg-ex-btn kg-ex-quiet" data-act="copy-solution">Copy</button></div>' +
+          `<pre>${escapeHtml(ex.solution)}</pre></div>`;
+      }
+      parts.foot.node.innerHTML = html;
+    }
+
+    function exerciseAction(panel: NotebookPanel, cell: Cell, act: string): void {
+      const ex = exerciseOf(cell);
+      if (!ex) {
+        return;
+      }
+      const st = exerciseState(cell);
+      switch (act) {
+        case 'check':
+          void checkExercise(panel, cell, ex);
+          return;
+        case 'hint':
+          st.hints = Math.min(st.hints + 1, ex.hints.length);
+          break;
+        case 'solution':
+          st.showSolution = true;
+          break;
+        case 'copy-solution':
+          Clipboard.copyToSystem(ex.solution);
+          Notification.info('Solution copied', { autoClose: 2000 });
+          return;
+        case 'reset':
+          void resetExercise(panel, cell, ex);
+          return;
+      }
+      renderExercises(panel);
+    }
+
+    /** Run the learner's code the usual way, then the check, quietly, in the same kernel. */
+    async function checkExercise(panel: NotebookPanel, cell: Cell, ex: IExercise): Promise<void> {
+      const st = exerciseState(cell);
+      if (st.checking || runs.get(cell)?.state === 'running') {
+        return;
+      }
+      st.checking = true;
+      st.feedback = null;
+      renderExercises(panel);
+      let outcome: CheckOutcome;
+      try {
+        const index = panel.content.widgets.indexOf(cell);
+        if (index < 0) {
+          return;
+        }
+        panel.content.activeCellIndex = index;
+        panel.content.deselectAll();
+        const ran = await NotebookActions.run(panel.content, panel.sessionContext);
+        const kernel = panel.sessionContext.session?.kernel;
+        if (!kernel) {
+          outcome = { kind: 'no-kernel' };
+        } else if (!ran) {
+          const stopped = runs.get(cell)?.state === 'stopped';
+          outcome = stopped
+            ? { kind: 'fail', ename: 'KeyboardInterrupt', evalue: '' }
+            : { kind: 'code-error' };
+        } else {
+          const reply = await kernel.requestExecute({
+            code: wrapCheck(ex.check),
+            silent: true,
+            store_history: false,
+            allow_stdin: false
+          }).done;
+          const content = reply.content as { status: string; ename?: string; evalue?: string };
+          outcome =
+            content.status === 'ok'
+              ? { kind: 'pass' }
+              : content.status === 'error'
+                ? { kind: 'fail', ename: content.ename ?? 'Error', evalue: content.evalue ?? '' }
+                : { kind: 'fail', ename: 'KeyboardInterrupt', evalue: '' };
+        }
+      } catch (err) {
+        console.error('koolGee: the exercise check could not run', err);
+        outcome = { kind: 'fail', ename: 'Error', evalue: String((err as Error)?.message ?? err) };
+      } finally {
+        st.checking = false;
+      }
+      if (cell.isDisposed) {
+        return;
+      }
+      const fb = feedback(outcome);
+      st.feedback = fb;
+      if (fb.counts) {
+        st.tries++;
+      }
+      if (fb.solved) {
+        solved = setSolved(solved, panel.context.path, cell.model.id, true);
+        saveSolved();
+      }
+      renderExercises(panel);
+    }
+
+    async function resetExercise(panel: NotebookPanel, cell: Cell, ex: IExercise): Promise<void> {
+      const source = cell.model.sharedModel.getSource();
+      if (source !== ex.starter) {
+        const answer = await showDialog({
+          title: 'Start this exercise over?',
+          body: 'Your code in this cell is replaced by the starting code, and the exercise is no longer marked solved.',
+          buttons: [Dialog.cancelButton(), Dialog.warnButton({ label: 'Start over' })]
+        });
+        if (!answer.button.accept || cell.isDisposed) {
+          return;
+        }
+      }
+      cell.model.sharedModel.setSource(ex.starter);
+      if (cell instanceof CodeCell) {
+        cell.model.outputs.clear();
+        cell.model.executionCount = null;
+      }
+      runs.delete(cell);
+      renderRunBar(cell);
+      exerciseStates.delete(cell);
+      solved = setSolved(solved, panel.context.path, cell.model.id, false);
+      saveSolved();
+      renderExercises(panel);
+    }
+
+    // A renamed notebook keeps its solved exercises.
+    tracker.widgetAdded.connect((_, panel) => {
+      let path = panel.context.path;
+      panel.context.pathChanged.connect((_, next) => {
+        const moved = moveSolved(solved, path, next);
+        path = next;
+        if (moved !== solved) {
+          solved = moved;
+          saveSolved();
+        }
+      });
+    });
 
     // ----- Lesson steps and the player bar -----
     // A lesson's steps are its cells that have narration, in order. The session
@@ -1716,6 +2069,67 @@ const plugin: JupyterFrontEndPlugin<void> = {
           model.setMetadata(META_KEY, meta);
         } else {
           model.deleteMetadata(META_KEY);
+        }
+      }
+    });
+
+    // ----- Exercise authoring (right-click a code cell) -----
+    const targetCell = (): Cell | null => {
+      const node = app.contextMenuHitTest(n => n.classList.contains('jp-Cell'));
+      const panel = targetNotebook();
+      const hit = node ? panel?.content.widgets.find(c => c.node === node) : undefined;
+      return hit ?? tracker.activeCell;
+    };
+
+    app.commands.addCommand('course-kit:exercise-edit', {
+      label: () =>
+        targetCell() && exerciseOf(targetCell()!)
+          ? 'Exercise: Edit…'
+          : 'Exercise: Make This Cell an Exercise…',
+      caption: 'A "Try it" task with hints, a check written in Python and a solution',
+      isVisible: () => targetCell()?.model.type === 'code',
+      execute: async () => {
+        const cell = targetCell();
+        if (!cell || cell.model.type !== 'code') {
+          return;
+        }
+        const current = exerciseOf(cell);
+        const form = new ExerciseForm(current, cell.model.sharedModel.getSource());
+        const result = await showDialog({
+          title: current ? 'Edit exercise' : 'Make this cell an exercise',
+          body: form,
+          buttons: [Dialog.cancelButton(), Dialog.okButton({ label: 'Save' })],
+          focusNodeSelector: 'textarea'
+        });
+        if (!result.button.accept || !result.value || cell.isDisposed) {
+          return;
+        }
+        const meta = {
+          ...((cell.model.getMetadata(META_KEY) as Record<string, unknown>) || {}),
+          exercise: writeExercise(result.value)
+        };
+        cell.model.setMetadata(META_KEY, meta);
+      }
+    });
+
+    app.commands.addCommand('course-kit:exercise-remove', {
+      label: 'Exercise: Remove',
+      caption: 'Make this a plain code cell again; its code stays',
+      isVisible: () => {
+        const cell = targetCell();
+        return !!cell && !!exerciseOf(cell);
+      },
+      execute: () => {
+        const cell = targetCell();
+        if (!cell) {
+          return;
+        }
+        const meta = { ...((cell.model.getMetadata(META_KEY) as Record<string, unknown>) || {}) };
+        delete meta.exercise;
+        if (Object.keys(meta).length) {
+          cell.model.setMetadata(META_KEY, meta);
+        } else {
+          cell.model.deleteMetadata(META_KEY);
         }
       }
     });
