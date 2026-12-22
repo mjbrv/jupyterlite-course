@@ -85,7 +85,11 @@ jobs:
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'koolGee.lnk'
           if (-not (Test-Path $shortcut)) { throw "No Start-menu shortcut at $shortcut" }
           Start-Process "$dir\unins000.exe" -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
-          Start-Sleep -Seconds 3
+          # The uninstaller restarts itself from a temporary copy and returns at once,
+          # so wait for it to finish removing koolGee.
+          for ($i = 0; $i -lt 120 -and ((Test-Path "$dir\python") -or (Test-Path $shortcut)); $i++) {
+            Start-Sleep -Milliseconds 500
+          }
           if (Test-Path "$dir\python") { throw 'Uninstalling left koolGee behind' }
           if (Test-Path $shortcut) { throw 'Uninstalling left the Start-menu shortcut' }
 
@@ -98,8 +102,9 @@ jobs:
 
       - name: Install with uv tool, and check it
         run: |
+          # A requirement's direct reference is a URL, so the wheel is given as a file:// URI.
           $kit = (Get-ChildItem dist/jupyterlab_course_kit-*.whl).FullName
-          $app = (Get-ChildItem dist/koolgee-*.whl).FullName
+          $app = ([System.Uri](Get-ChildItem dist/koolgee-*.whl).FullName).AbsoluteUri
           uv tool install --with $kit "koolgee[desktop] @ $app"
           $py = Join-Path (uv tool dir) 'koolgee\Scripts\python.exe'
           ./scripts/smoke-test-install.ps1 -Python $py -Channel uv-tool

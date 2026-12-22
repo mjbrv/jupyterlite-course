@@ -24,6 +24,40 @@ export interface IUpdateNotice {
 /** The browser remembers the last version it announced, so each one shows once. */
 export const LAST_ANNOUNCED_KEY = 'koolgee:update-announced';
 
+/** The parts of JupyterLab's server settings that fetchUpdateStatus needs. */
+export interface IUpdateServer {
+  baseUrl: string;
+  token: string;
+  init: RequestInit;
+  fetch: (input: RequestInfo, init?: RequestInit) => Promise<Response>;
+}
+
+/**
+ * Ask the koolgee server extension for its update status; null when there is no
+ * answer (JupyterLite, plain JupyterLab, or the request failed).
+ */
+export async function fetchUpdateStatus(
+  server: IUpdateServer
+): Promise<IUpdateStatus | null> {
+  const headers: Record<string, string> = {};
+  if (server.token) {
+    headers['Authorization'] = `token ${server.token}`;
+  }
+  const url = server.baseUrl.replace(/\/?$/, '/') + 'koolgee/update';
+  try {
+    // The browser's fetch must not be called as a method of the settings object, or it
+    // throws "Illegal invocation"; JupyterLab's own requests use call(null, ...) too.
+    const response = await server.fetch.call(null, url, { ...server.init, headers });
+    if (!response.ok) {
+      return null;
+    }
+    const status: unknown = await response.json();
+    return isUpdateStatus(status) ? status : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isUpdateStatus(value: unknown): value is IUpdateStatus {
   const v = value as IUpdateStatus;
   return (

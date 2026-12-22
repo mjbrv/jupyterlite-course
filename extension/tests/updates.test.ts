@@ -1,4 +1,5 @@
 import {
+  fetchUpdateStatus,
   isUpdateStatus,
   IUpdateStatus,
   shouldAnnounce,
@@ -61,5 +62,51 @@ describe('updateNotice', () => {
 
   it('uses the brand name it is given', () => {
     expect(updateNotice(status(), 'My Lab').message).toMatch(/^My Lab 0\.4\.0/);
+  });
+});
+
+describe('fetchUpdateStatus', () => {
+  const answer = (body: unknown, ok = true) =>
+    Promise.resolve({ ok, json: () => Promise.resolve(body) } as Response);
+
+  it('calls fetch the way the browser requires, without a `this`', async () => {
+    const calls: { self: unknown; url: unknown; init: RequestInit | undefined }[] = [];
+    const server = {
+      baseUrl: 'http://127.0.0.1:8888/',
+      token: 'abc',
+      init: { cache: 'no-store' as RequestCache },
+      fetch: function (this: unknown, url: RequestInfo, init?: RequestInit) {
+        calls.push({ self: this, url, init });
+        // The browser's own fetch throws "Illegal invocation" when called as a method.
+        if (this === server) {
+          throw new TypeError('Illegal invocation');
+        }
+        return answer(status());
+      }
+    };
+    expect(await fetchUpdateStatus(server)).toEqual(status());
+    expect(calls[0].url).toBe('http://127.0.0.1:8888/koolgee/update');
+    expect(calls[0].init?.headers).toEqual({ Authorization: 'token abc' });
+    expect(calls[0].init?.cache).toBe('no-store');
+  });
+
+  it('is null where there is no koolgee server extension', async () => {
+    const server = {
+      baseUrl: '/lite',
+      token: '',
+      init: {},
+      fetch: () => answer({ message: 'Not Found' }, false)
+    };
+    expect(await fetchUpdateStatus(server)).toBeNull();
+  });
+
+  it('is null when the request fails', async () => {
+    const server = {
+      baseUrl: '/',
+      token: '',
+      init: {},
+      fetch: () => Promise.reject(new TypeError('Failed to fetch'))
+    };
+    expect(await fetchUpdateStatus(server)).toBeNull();
   });
 });

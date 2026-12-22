@@ -77,7 +77,8 @@ jobs:
 
   pypi:
     name: Publish to PyPI
-    if: github.ref_type == 'tag'
+    # Only a pushed tag publishes: a manual run started from a tag is a rehearsal too.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: checks
     runs-on: ubuntu-24.04
     environment:
@@ -95,7 +96,7 @@ jobs:
 
   github-release:
     name: GitHub Release
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: pypi
     runs-on: ubuntu-24.04
     permissions:

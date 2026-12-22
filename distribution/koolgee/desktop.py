@@ -75,6 +75,23 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def choose_port(preferred: int | None) -> int:
+    """The port used last time when it is still free, else any free one.
+
+    The port is part of the page's web address, and the browser keeps local storage
+    (lesson progress, which update was announced) per address, so a new port each
+    launch would forget all of it.
+    """
+    if preferred:
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", int(preferred)))
+            return int(preferred)
+        except (OSError, ValueError, OverflowError):
+            pass
+    return free_port()
+
+
 def server_python() -> str:
     """pythonw.exe on Windows, so neither the server nor its kernels open console windows."""
     exe = Path(sys.executable)
@@ -85,9 +102,9 @@ def server_python() -> str:
 class Server:
     """One koolGee server for one folder, on 127.0.0.1 only, with its own token."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, port: int | None = None):
         self.folder = folder
-        self.port = free_port()
+        self.port = port or free_port()
         self.token = secrets.token_hex(24)
         self.base = f"http://127.0.0.1:{self.port}"
         self.process: subprocess.Popen | None = None
@@ -171,32 +188,58 @@ class DesktopApp:
         # thread, where asking the page would wait for that same thread forever.
         self._unsaved = False
         self._asking = False
+        # Set once the window has closed; guarded by _lock together with `server`, so a
+        # server started while the window closes is stopped rather than left running.
+        self._closed = False
+        self._lock = threading.Lock()
 
     # -- server ----------------------------------------------------------------------
     def open_folder(self, folder: Path) -> None:
         import html
 
-        self.window.load_html(page(f"Starting {APP_NAME}…", html.escape(str(folder))))
-        if self.server:
-            self.server.stop()
-        self.folder = folder
-        self.server = Server(folder)
-        self.server.start()
-        self._unsaved = False
-        if self.server.wait_until_ready():
-            save_state(folder=str(folder))
-            self.window.set_title(f"{APP_NAME} — {folder.name or folder}")
-            self.window.load_url(self.server.url)
-        else:
-            self.window.load_html(page(
-                f"{APP_NAME} could not start",
-                "Details are in " + html.escape(str(self.server.log_path)),
-            ))
+        try:
+            self.window.load_html(page(f"Starting {APP_NAME}…", html.escape(str(folder))))
+            old = self.server
+            if old:
+                old.stop()
+            with self._lock:
+                if self._closed:
+                    return
+                self.folder = folder
+                self.server = server = Server(folder, choose_port(load_state().get("port")))
+                server.start()
+            self._unsaved = False
+            ready = server.wait_until_ready()
+            if self._closed:
+                return
+            if ready:
+                save_state(folder=str(folder), port=server.port)
+                self.window.set_title(f"{APP_NAME} — {folder.name or folder}")
+                self.window.load_url(server.url)
+            else:
+                self.window.load_html(page(
+                    f"{APP_NAME} could not start",
+                    "Details are in " + html.escape(str(server.log_path)),
+                ))
+        except Exception:
+            if not self._closed:
+                raise
 
     # -- menu ------------------------------------------------------------------------
     def choose_folder(self) -> None:
         import webview
 
+        # Menu actions run in their own thread, so the page can be asked directly.
+        try:
+            unsaved = bool(self.window.evaluate_js(HAS_UNSAVED_JS))
+        except Exception:
+            unsaved = self._unsaved
+        if unsaved and not self.window.create_confirmation_dialog(
+            "Unsaved changes",
+            "Some files have unsaved changes, which opening another folder would lose. "
+            "Open another folder anyway?",
+        ):
+            return
         picked = self.window.create_file_dialog(
             webview.FileDialog.FOLDER, directory=str(self.folder)
         )
@@ -260,7 +303,8 @@ class DesktopApp:
             threading.Thread(target=self.watch_unsaved, daemon=True).start()
 
     # -- run -------------------------------------------------------------------------
-    def run(self) -> None:
+    def run(self) -> bool:
+        """Show the window until it closes. False if the window could not be shown at all."""
         import webview
 
         webview.settings["ALLOW_DOWNLOADS"] = True
@@ -274,6 +318,7 @@ class DesktopApp:
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self._start_watching
         icon = Path(__file__).with_name("koolgee.ico")
+        shown = True
         try:
             webview.start(
                 self.open_folder, (self.folder,),
@@ -282,9 +327,21 @@ class DesktopApp:
                 storage_path=str(data_dir() / "webview"),
                 icon=str(icon) if icon.is_file() else None,
             )
+        except Exception:
+            # For example no WebView2 runtime on an older Windows 10.
+            import traceback
+
+            log = data_dir() / "logs" / "desktop.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(traceback.format_exc(), encoding="utf-8")
+            shown = False
         finally:
-            if self.server:
-                self.server.stop()
+            with self._lock:
+                self._closed = True
+                server = self.server
+            if server:
+                server.stop()
+        return shown
 
 
 def set_app_user_model_id() -> None:
@@ -348,7 +405,12 @@ def main() -> None:
         cli_main()
         return
     set_app_user_model_id()
-    DesktopApp(folder).run()
+    if not DesktopApp(folder).run():
+        # The window could not be shown (desktop.log says why): use the web browser instead.
+        from .__main__ import main as cli_main
+
+        sys.argv = ["koolgee", str(folder)]
+        cli_main()
 
 
 if __name__ == "__main__":

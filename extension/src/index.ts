@@ -30,7 +30,7 @@ import {
   Notification
 } from '@jupyterlab/apputils';
 import { Cell, MarkdownCell } from '@jupyterlab/cells';
-import { PageConfig, PathExt, URLExt } from '@jupyterlab/coreutils';
+import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import {
   INotebookTracker,
   NotebookActions,
@@ -98,7 +98,7 @@ import {
 } from './themenames';
 import { brandTitle } from './title';
 import {
-  isUpdateStatus,
+  fetchUpdateStatus,
   LAST_ANNOUNCED_KEY,
   shouldAnnounce,
   updateNotice
@@ -2503,25 +2503,8 @@ const updateNoticePlugin: JupyterFrontEndPlugin<void> = {
           // No settings: check anyway.
         }
       }
-      const server = app.serviceManager.serverSettings;
-      const headers: Record<string, string> = {};
-      if (server.token) {
-        headers['Authorization'] = `token ${server.token}`;
-      }
-      let status: unknown;
-      try {
-        const response = await server.fetch(
-          URLExt.join(server.baseUrl, 'koolgee', 'update'),
-          { ...server.init, headers }
-        );
-        if (!response.ok) {
-          return;
-        }
-        status = await response.json();
-      } catch {
-        return;
-      }
-      if (!isUpdateStatus(status)) {
+      const status = await fetchUpdateStatus(app.serviceManager.serverSettings);
+      if (!status) {
         return;
       }
       let last: string | null = null;

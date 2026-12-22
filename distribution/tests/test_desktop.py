@@ -62,3 +62,71 @@ def test_the_server_half_writes_its_log(tmp_path, monkeypatch):
     sys.stdout.flush()
     assert seen == [["koolgee", "C:/course", "--no-browser"]]
     assert "hello" in log.read_text(encoding="utf-8")
+
+
+def test_the_last_port_is_reused_while_it_is_free():
+    """The port is part of the web address, which keeps lesson progress in local storage."""
+    port = desktop.free_port()
+    assert desktop.choose_port(port) == port
+
+
+def test_a_taken_port_is_replaced(tmp_path):
+    import socket
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        taken = busy.getsockname()[1]
+        assert desktop.choose_port(taken) != taken
+    assert desktop.choose_port(None) > 0
+    assert desktop.choose_port("not a port") > 0
+
+
+class FakeWindow:
+    def __init__(self):
+        self.pages = []
+
+    def load_html(self, html):
+        self.pages.append(html)
+
+    def set_title(self, title):
+        pass
+
+    def load_url(self, url):
+        self.pages.append(url)
+
+
+def test_no_server_starts_once_the_window_has_closed(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(desktop.Server, "start", lambda self: started.append(self))
+    app = desktop.DesktopApp(tmp_path)
+    app.window = FakeWindow()
+    app._closed = True
+    app.open_folder(tmp_path)
+    assert started == []
+    assert app.server is None
+
+
+def test_the_window_falls_back_to_the_browser_when_it_cannot_open(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    fake = types.SimpleNamespace(
+        settings={},
+        create_window=lambda *a, **k: types.SimpleNamespace(
+            events=types.SimpleNamespace(closing=Hooks(), loaded=Hooks())
+        ),
+        start=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no WebView2")),
+    )
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    monkeypatch.setitem(sys.modules, "webview.menu", types.SimpleNamespace(
+        Menu=lambda *a: a, MenuAction=lambda *a: a, MenuSeparator=lambda: None
+    ))
+    app = desktop.DesktopApp(tmp_path)
+    assert app.run() is False
+    assert "no WebView2" in (desktop.data_dir() / "logs" / "desktop.log").read_text()
+
+
+class Hooks:
+    def __iadd__(self, handler):
+        return self
