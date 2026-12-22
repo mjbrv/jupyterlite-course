@@ -1,0 +1,215 @@
+/* ==========================================================================
+   Cell runs: a spinner while a cell runs, a friendly box above each error
+   with the traceback folded away, and a Copy button on a cell's output.
+   index.ts (the "Friendlier errors" section) draws them. The colours come from
+   the --course-* variables in index.css, so they follow light and dark.
+   ========================================================================== */
+
+/* ---------- Spinner beside "Running…" ---------- */
+.jp-course-runbar[data-state='running'] .jp-course-run-status::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  border: 1.5px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: kg-spin 0.8s linear infinite;
+}
+
+@keyframes kg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-course-runbar[data-state='running'] .jp-course-run-status::before {
+    animation: none;
+  }
+}
+
+/* ---------- Friendly box above an error ---------- */
+.kg-err {
+  margin: 2px 0 6px;
+  padding: 8px 12px 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--course-stop) 30%, transparent);
+  border-left: 3px solid var(--course-stop);
+  border-radius: 8px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  line-height: 1.5;
+  color: var(--jp-ui-font-color1);
+  white-space: normal;
+  background: color-mix(in srgb, var(--course-stop) 6%, var(--jp-layout-color0));
+}
+
+.kg-err-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.kg-err-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  background: var(--course-stop);
+}
+
+.kg-err-name {
+  color: var(--course-stop);
+}
+
+.kg-err-line {
+  font-weight: 400;
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-err p {
+  margin: 4px 0 0;
+}
+
+.kg-err-hint {
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-err code {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: var(--jp-code-font-family);
+  font-size: 0.92em;
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+}
+
+.kg-err-toggle {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-content-link-color, var(--jp-brand-color1));
+  background: none;
+}
+
+.kg-err-toggle::before {
+  content: '\25B8\00a0';
+  display: inline-block;
+}
+
+.kg-err-toggle[aria-expanded='true']::before {
+  content: '\25BE\00a0';
+}
+
+.kg-err-toggle:hover {
+  text-decoration: underline;
+}
+
+.kg-err-toggle:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* The traceback stays in the page, for copying and for screen readers that
+   step into it once shown. It is only hidden while the box is there to say
+   what happened. */
+.kg-err-folded:has(> .kg-err) > pre {
+  display: none;
+}
+
+/* Stopping a cell is not a mistake: a quiet note, not a red box. */
+.kg-err.kg-err-stopped {
+  border-color: var(--jp-border-color2);
+  background: var(--jp-layout-color1);
+}
+
+.kg-err-stopped .kg-err-icon {
+  font-size: 8px;
+  background: var(--jp-ui-font-color2);
+}
+
+.kg-err-stopped .kg-err-name {
+  color: var(--jp-ui-font-color1);
+}
+
+/* An error output gets a red tint from JupyterLab; the box carries that now. */
+.jp-OutputArea-output.kg-err-folded:has(> .kg-err)[data-mime-type='application/vnd.jupyter.stderr'] {
+  background: none;
+}
+
+/* ---------- Copy button on a cell's output ---------- */
+.jp-Cell-outputWrapper {
+  position: relative;
+}
+
+.kg-copy-output {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 2;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-ui-font-color2);
+  background: var(--jp-layout-color0);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.jp-Cell-outputWrapper:hover > .kg-copy-output,
+.kg-copy-output:focus-visible,
+.kg-copy-output.kg-copied {
+  opacity: 1;
+}
+
+.kg-copy-output:hover {
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color2);
+}
+
+.kg-copy-output:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+.kg-copy-output.kg-copied {
+  color: var(--course-tip);
+  border-color: var(--course-tip);
+}
+
+/* ---------- Course Kit themes: the output reads as its own area ---------- */
+:root[data-ck-theme] .jp-course-notebook .jp-CodeCell:not(.jp-mod-noOutputs) .jp-Cell-outputArea {
+  margin-top: 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 3%, transparent);
+}
+
+@media print {
+  .kg-copy-output,
+  .kg-err-toggle {
+    display: none;
+  }
+
+  .kg-err-folded:has(> .kg-err) > pre {
+    display: block;
+  }
+}

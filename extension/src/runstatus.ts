@@ -28,15 +28,18 @@ export function runOutcome(success: boolean, errorName?: string | null): RunStat
   return errorName === 'KeyboardInterrupt' ? 'stopped' : 'error';
 }
 
-/** The words shown next to the Run button. Empty until the cell has been run. */
-export function runStatusText(state: RunState, ms = 0): string {
+/**
+ * The words shown next to the Run button. Empty until the cell has been run.
+ * An error names the cell's line it happened on, when that is known.
+ */
+export function runStatusText(state: RunState, ms = 0, line: number | null = null): string {
   switch (state) {
     case 'running':
       return 'Running…';
     case 'done':
       return `Ran in ${formatDuration(ms)}`;
     case 'error':
-      return 'Error';
+      return line ? `Error on line ${line}` : 'Error';
     case 'stopped':
       return 'Stopped';
     default:

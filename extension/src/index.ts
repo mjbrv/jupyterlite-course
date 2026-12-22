@@ -24,12 +24,13 @@ import {
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
 import {
+  Clipboard,
   InputDialog,
   IThemeManager,
   IToolbarWidgetRegistry,
   Notification
 } from '@jupyterlab/apputils';
-import { Cell, MarkdownCell } from '@jupyterlab/cells';
+import { Cell, CodeCell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import {
   INotebookTracker,
@@ -95,6 +96,15 @@ import { isMarkdownPath, redirectCommand } from './mdpreview';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
 import { RunState, runOutcome, runStatusText } from './runstatus';
+import {
+  errorLine,
+  explainError,
+  formatInline,
+  hasCopyableText,
+  IErrorOutput,
+  IOutputLike,
+  outputsText
+} from './errorhelp';
 import {
   COURSE_THEMES,
   ThemeIcon,
@@ -488,6 +498,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       ms: number;
       /** Stop was pressed; the kernel has not stopped the cell yet. */
       stopping?: boolean;
+      /** The cell's line an error happened on, when the traceback says. */
+      line?: number | null;
     }
     const runs = new WeakMap<Cell, IRun>();
     let showRunButton = true;
@@ -768,6 +780,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
             }
           });
           watchRun(cell);
+          if (cell instanceof CodeCell) {
+            watchOutputs(cell);
+          }
           // A cell far down the notebook is drawn later; its column moves into
           // the input's row once that row exists.
           void cell.ready.then(() => {
@@ -788,8 +803,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
     // being edited gets the same pill saying Render, with no status.
 
     /** Record a new state for a cell and redraw its bar. */
-    function setRun(cell: Cell, state: RunState): void {
+    function setRun(cell: Cell, state: RunState, line: number | null = null): void {
       const run = runs.get(cell) ?? { state: 'idle', started: 0, ms: 0 };
+      run.line = state === 'error' ? line : null;
       if (state === 'running') {
         run.started = Date.now();
       } else if (run.state === 'running') {
@@ -830,7 +846,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
         ? 'Stop this cell'
         : 'Run this cell (Shift + Enter runs it and moves on)';
       status.textContent =
-        running && run?.stopping ? 'Stopping…' : runStatusText(state, run?.ms);
+        running && run?.stopping ? 'Stopping…' : runStatusText(state, run?.ms, run?.line);
+      // The column is narrow; the whole status shows on hover.
+      status.title = status.textContent;
       // The status line comes and goes, and the prompt below moves with it.
       layoutSide(cell);
     }
@@ -933,7 +951,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     });
     NotebookActions.executed.connect((_, { cell, success, error }) => {
       if (cell.model.type === 'code' && !cell.isDisposed) {
-        setRun(cell, runOutcome(success, error?.errorName));
+        setRun(cell, runOutcome(success, error?.errorName), errorLine(error?.traceback ?? []));
       }
     });
 
@@ -953,6 +971,172 @@ const plugin: JupyterFrontEndPlugin<void> = {
           }
         }
       });
+    }
+
+    // ----- Friendlier errors and the Copy button on outputs -----
+    // An error output gets a short explanation on top, and its traceback is
+    // folded away behind "Show full error". The output wrapper of a code cell
+    // gets a Copy button for everything the cell printed. Both are drawn into
+    // JupyterLab's own output nodes, so they are checked again whenever the
+    // outputs change: a redrawn output loses them.
+
+    const pendingOutputs = new Set<CodeCell>();
+    const copyButtons = new WeakMap<CodeCell, HTMLButtonElement>();
+
+    function watchOutputs(cell: CodeCell): void {
+      cell.model.outputs.changed.connect(() => scheduleOutputs(cell));
+      void cell.ready.then(() => {
+        if (cell.isDisposed) {
+          return;
+        }
+        // Also when "Show more outputs" draws the ones past JupyterLab's limit.
+        cell.outputArea.outputLengthChanged.connect(() => scheduleOutputs(cell));
+        scheduleOutputs(cell);
+      });
+    }
+
+    /** Streamed output changes many times a second; draw once per frame. */
+    function scheduleOutputs(cell: CodeCell): void {
+      if (pendingOutputs.has(cell)) {
+        return;
+      }
+      pendingOutputs.add(cell);
+      requestAnimationFrame(() => {
+        pendingOutputs.delete(cell);
+        if (!cell.isDisposed) {
+          decorateOutputs(cell);
+        }
+      });
+    }
+
+    function decorateOutputs(cell: CodeCell): void {
+      const outputs = cell.model.outputs;
+      const children = cell.outputArea.widgets;
+      let copyable = false;
+      for (let i = 0; i < outputs.length; i++) {
+        const out = outputs.get(i);
+        if (hasCopyableText(out.type, Object.keys(out.data))) {
+          copyable = true;
+        }
+        if (out.type !== 'error') {
+          continue;
+        }
+        // The first children match the outputs one to one. Past JupyterLab's
+        // limit of outputs shown there are no more (a "show more" marker
+        // instead), and an input() box can follow them: the mime type check
+        // makes sure this child really shows an error.
+        const host = children[i]?.node.querySelector<HTMLElement>(
+          ':scope > .jp-OutputArea-output'
+        );
+        if (
+          host &&
+          host.dataset.mimeType === 'application/vnd.jupyter.stderr' &&
+          !host.querySelector(':scope > .kg-err')
+        ) {
+          const box = errorBox(host, out.toJSON() as unknown as IErrorOutput);
+          host.prepend(box);
+          // JupyterLab redraws an output in place (for one, when a reopened
+          // notebook is trusted), which empties the node; put the box back.
+          new MutationObserver(() => {
+            if (box.parentElement !== host) {
+              host.prepend(box);
+            }
+          }).observe(host, { childList: true });
+        }
+      }
+      updateCopyButton(cell, copyable);
+    }
+
+    function errorBox(host: HTMLElement, err: IErrorOutput): HTMLElement {
+      const ename = err.ename || 'Error';
+      const help = explainError(ename, err.evalue ?? '');
+      const line = errorLine(err.traceback ?? []);
+      const stopped = ename === 'KeyboardInterrupt';
+      const box = document.createElement('div');
+      box.className = 'kg-err';
+      box.classList.toggle('kg-err-stopped', stopped);
+      const head = document.createElement('div');
+      head.className = 'kg-err-head';
+      head.innerHTML =
+        `<span class="kg-err-icon" aria-hidden="true">${stopped ? '\u25A0' : '!'}</span>` +
+        `<span class="kg-err-name">${formatInline(stopped ? 'Stopped' : ename)}</span>` +
+        (line && !stopped ? `<span class="kg-err-line">on line ${line}</span>` : '');
+      box.append(head);
+      const summary = document.createElement('p');
+      summary.className = 'kg-err-summary';
+      summary.innerHTML = formatInline(help.summary);
+      box.append(summary);
+      if (help.hint) {
+        const hint = document.createElement('p');
+        hint.className = 'kg-err-hint';
+        hint.innerHTML = formatInline(help.hint);
+        box.append(hint);
+      }
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'kg-err-toggle';
+      const setOpen = (open: boolean) => {
+        host.classList.toggle('kg-err-folded', !open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        const what = stopped ? 'details' : 'full error';
+        toggle.textContent = open ? `Hide ${what}` : `Show ${what}`;
+      };
+      toggle.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setOpen(host.classList.contains('kg-err-folded'));
+      });
+      toggle.addEventListener('dblclick', ev => ev.stopPropagation());
+      box.append(toggle);
+      setOpen(false);
+      return box;
+    }
+
+    function outputWrapper(cell: CodeCell): HTMLElement | null {
+      const parts = (cell.layout as PanelLayout | null)?.widgets ?? [];
+      for (const part of parts) {
+        if (part.hasClass('jp-Cell-outputWrapper')) {
+          return part.node;
+        }
+      }
+      return null;
+    }
+
+    function updateCopyButton(cell: CodeCell, show: boolean): void {
+      let btn = copyButtons.get(cell);
+      if (!show) {
+        btn?.remove();
+        return;
+      }
+      if (!btn) {
+        const button = document.createElement('button');
+        btn = button;
+        btn.type = 'button';
+        btn.className = 'kg-copy-output';
+        btn.title = 'Copy everything this cell printed';
+        btn.setAttribute('aria-label', 'Copy output');
+        btn.textContent = 'Copy';
+        let reset = 0;
+        btn.addEventListener('click', ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const outputs = cell.model.outputs.toJSON() as unknown as IOutputLike[];
+          Clipboard.copyToSystem(outputsText(outputs));
+          button.textContent = 'Copied';
+          button.classList.add('kg-copied');
+          window.clearTimeout(reset);
+          reset = window.setTimeout(() => {
+            button.textContent = 'Copy';
+            button.classList.remove('kg-copied');
+          }, 1500);
+        });
+        btn.addEventListener('dblclick', ev => ev.stopPropagation());
+        copyButtons.set(cell, btn);
+      }
+      const wrapper = outputWrapper(cell);
+      if (wrapper && btn.parentElement !== wrapper) {
+        wrapper.append(btn);
+      }
     }
 
     // ----- Lesson steps and the player bar -----

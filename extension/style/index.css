@@ -3,6 +3,7 @@
 @import url('./chrome.css');
 @import url('./coursenav.css');
 @import url('./commandbar.css');
+@import url('./cellrun.css');
 
 /* ==========================================================================
    Course Kit — per-cell narration button + course theme

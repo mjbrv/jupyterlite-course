@@ -98,6 +98,15 @@
                            "summary":  "Repository renamed to koolgee",
                            "description":  "The GitHub repository is now mjbrv/koolgee; links, the update notice's download page, package URLs and the PyPI publisher values use the new name.",
                            "file":  "docs/changelogs/2026-12-21/11. repository-renamed-to-koolgee-2026-12-21-2330.md"
+                       },
+                       {
+                           "counter":  12,
+                           "time":  "23:33",
+                           "branch":  "cell-run-header",
+                           "commit":  "0d7984d",
+                           "summary":  "Friendlier errors and run header",
+                           "description":  "Error outputs get a plain-language explanation with the cell line and a folded traceback; the Run status names the error line and spins while running; outputs get a Copy button.",
+                           "file":  "docs/changelogs/2026-12-21/12. friendlier-errors-and-run-header-2026-12-21-2333.md"
                        }
                    ]
 }
