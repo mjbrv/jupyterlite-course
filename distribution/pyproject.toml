@@ -31,8 +31,8 @@ dependencies = [
 desktop = ["pywebview>=6.1,<7"]
 
 [project.urls]
-Homepage = "https://github.com/mjbrv/jupyterlite-course"
-Releases = "https://github.com/mjbrv/jupyterlite-course/releases"
+Homepage = "https://github.com/mjbrv/koolgee"
+Releases = "https://github.com/mjbrv/koolgee/releases"
 
 [project.scripts]
 koolgee = "koolgee.__main__:main"

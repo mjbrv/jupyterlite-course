@@ -17,7 +17,7 @@ stored anywhere. Set it up once, for each of the two packages, while signed in t
    |---|---|---|
    | PyPI Project Name | `koolgee` | `jupyterlab-course-kit` |
    | Owner | `mjbrv` | `mjbrv` |
-   | Repository name | `jupyterlite-course` | `jupyterlite-course` |
+   | Repository name | `koolgee` | `koolgee` |
    | Workflow name | `release.yml` | `release.yml` |
    | Environment name | `pypi` | `pypi` |
 
@@ -54,7 +54,7 @@ the problem and release the next version (`0.4.1`) rather than reusing the tag.
 
 ## What users see
 
-- The installer's download page is `https://github.com/mjbrv/jupyterlite-course/releases/latest`.
+- The installer's download page is `https://github.com/mjbrv/koolgee/releases/latest`.
 - Running koolGees notice the new version within the hour (it is announced once per version),
   and `koolgee update` updates whichever way koolGee was installed. See the Update section of
   [distribution/README.md](../distribution/README.md).

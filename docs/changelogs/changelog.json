@@ -89,6 +89,15 @@
                            "summary":  "koolGee release review fixes",
                            "description":  "Fixes from the code review: the update notice now shows, the desktop app keeps lesson progress across restarts and guards unsaved work, releases only publish from a pushed tag, and the CI install checks are reliable.",
                            "file":  "docs/changelogs/2026-12-21/10. koolgee-release-review-fixes-2026-12-21-2314.md"
+                       },
+                       {
+                           "counter":  11,
+                           "time":  "23:30",
+                           "branch":  "rename-repo-koolgee",
+                           "commit":  "be1f8cd",
+                           "summary":  "Repository renamed to koolgee",
+                           "description":  "The GitHub repository is now mjbrv/koolgee; links, the update notice's download page, package URLs and the PyPI publisher values use the new name.",
+                           "file":  "docs/changelogs/2026-12-21/11. repository-renamed-to-koolgee-2026-12-21-2330.md"
                        }
                    ]
 }

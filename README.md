@@ -25,7 +25,7 @@ koolGee is the same course experience as a desktop app, with a real Python on th
 computer instead of one in the browser. Install it any of these ways:
 
 - **Windows:** download `koolGee-Setup-<version>.exe` from the
-  [latest release](https://github.com/mjbrv/jupyterlite-course/releases/latest) and run it.
+  [latest release](https://github.com/mjbrv/koolgee/releases/latest) and run it.
   koolGee then opens from the Start menu, in its own window.
 - **pip:** `pip install koolgee`, then `koolgee`
 - **uv:** `uv tool install koolgee`, or add `koolgee` to a course project and run `uv sync`

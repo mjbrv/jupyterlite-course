@@ -18,8 +18,8 @@ AppName=koolGee
 AppVersion={#AppVersion}
 AppVerName=koolGee {#AppVersion}
 AppPublisher=koolGee
-AppPublisherURL=https://github.com/mjbrv/jupyterlite-course
-AppUpdatesURL=https://github.com/mjbrv/jupyterlite-course/releases
+AppPublisherURL=https://github.com/mjbrv/koolgee
+AppUpdatesURL=https://github.com/mjbrv/koolgee/releases
 ; Per-user install: no administrator rights needed.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\koolGee

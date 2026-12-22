@@ -2,7 +2,7 @@
 
 JupyterLab for courses: narrated lessons with a ▶ button on each cell, a course home with a
 Lessons panel and progress, and a calm reading theme. koolGee is stock JupyterLab packaged with
-the [Course Kit](https://github.com/mjbrv/jupyterlite-course/tree/main/extension) extension, its
+the [Course Kit](https://github.com/mjbrv/koolgee/tree/main/extension) extension, its
 own branding and default settings.
 
 ## Install
@@ -12,7 +12,7 @@ Pick one. Each way gets the Course Kit at the matching version, so there is noth
 ### Windows app (no Python needed)
 
 1. Download `koolGee-Setup-<version>.exe` from the
-   [latest release](https://github.com/mjbrv/jupyterlite-course/releases/latest).
+   [latest release](https://github.com/mjbrv/koolgee/releases/latest).
 2. Run it. No administrator rights are needed. Windows may say *"Windows protected your PC"*
    the first time, because the installer isn't code-signed: choose **More info**, then **Run anyway**.
 3. Open **koolGee** from the Start menu (or the desktop icon, if you ticked it).
@@ -98,7 +98,7 @@ Settings → Settings Editor → Course Kit, or set the environment variable
 ## For developers
 
 Everything below happens in a clone of
-[the repository](https://github.com/mjbrv/jupyterlite-course), in its `distribution/` folder.
+[the repository](https://github.com/mjbrv/koolgee), in its `distribution/` folder.
 
 ```
 distribution/
@@ -138,7 +138,7 @@ powershell -File scripts/smoke-test-install.ps1 -Python <its python.exe>   # che
 ```
 
 Releasing is described in
-[docs/RELEASING.md](https://github.com/mjbrv/jupyterlite-course/blob/main/docs/RELEASING.md).
+[docs/RELEASING.md](https://github.com/mjbrv/koolgee/blob/main/docs/RELEASING.md).
 
 ### Change the name or logo
 
