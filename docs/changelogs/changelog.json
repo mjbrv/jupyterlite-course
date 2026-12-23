@@ -199,6 +199,15 @@
                            "summary":  "Glasses browser tab icon",
                            "description":  "Replaces Jupyter's browser tab icon with the koolGee glasses, with an amber dot while code runs. Adds courseKitFavicon and courseKitFaviconBusy to the page config.",
                            "file":  "docs/changelogs/2026-12-22/10. glasses-browser-tab-icon-2026-12-22-2051.md"
+                       },
+                       {
+                           "counter":  11,
+                           "time":  "21:03",
+                           "branch":  "glasses-name-logos",
+                           "commit":  "2b5eb50",
+                           "summary":  "Logos with the name",
+                           "description":  "Adds the glasses logo beside the koolGee name, for light and dark backgrounds, in distribution/brand. For websites and documents; the app does not use them.",
+                           "file":  "docs/changelogs/2026-12-22/11. logos-with-the-name-2026-12-22-2103.md"
                        }
                    ]
 }
