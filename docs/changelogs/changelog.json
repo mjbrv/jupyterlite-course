@@ -190,6 +190,15 @@
                            "summary":  "Cool glasses logo",
                            "description":  "Replaces the play-button logo with a face in glasses, in the app, the loading screen and the Windows icon. Icon sizes up to 24 px use a simpler drawing, brand/logo-small.svg.",
                            "file":  "docs/changelogs/2026-12-22/9. cool-glasses-logo-2026-12-22-2035.md"
+                       },
+                       {
+                           "counter":  10,
+                           "time":  "20:51",
+                           "branch":  "glasses-tab-icon",
+                           "commit":  "d8f5b3b",
+                           "summary":  "Glasses browser tab icon",
+                           "description":  "Replaces Jupyter's browser tab icon with the koolGee glasses, with an amber dot while code runs. Adds courseKitFavicon and courseKitFaviconBusy to the page config.",
+                           "file":  "docs/changelogs/2026-12-22/10. glasses-browser-tab-icon-2026-12-22-2051.md"
                        }
                    ]
 }
