@@ -2220,23 +2220,40 @@ const plugin: JupyterFrontEndPlugin<void> = {
 };
 
 /**
- * Branding: replaces the top-left logo and the browser tab title.
+ * Branding: replaces the top-left logo, the browser tab title and the tab icon.
  *
  * Turned on only when the page config sets one of these (a distribution ships them in
  * etc/jupyter/labconfig/page_config.json; JupyterLite reads them from jupyter-lite.json):
  *   "courseKitBrandName": "koolGee"
  *   "courseKitLogo": "data:image/svg+xml,..."   (any image URL)
- * With neither set, the stock look is left alone.
+ *   "courseKitFavicon": "data:image/svg+xml,..."      (the tab icon)
+ *   "courseKitFaviconBusy": "data:image/svg+xml,..."  (the tab icon while code runs;
+ *                                                     the one above when left out)
+ * With none set, the stock look is left alone.
  */
 const branding: JupyterFrontEndPlugin<void> = {
   id: 'jupyterlab-course-kit:branding',
-  description: 'Replaces the logo and tab title with your own brand.',
+  description: 'Replaces the logo, tab title and tab icon with your own brand.',
   autoStart: true,
   activate: (app: JupyterFrontEnd) => {
     const name = PageConfig.getOption('courseKitBrandName');
     const logo = PageConfig.getOption('courseKitLogo');
-    if (!name && !logo) {
+    const favicon = PageConfig.getOption('courseKitFavicon');
+    if (!name && !logo && !favicon) {
       return;
+    }
+
+    // Tab icon: the page has one link for idle and one for busy, and JupyterLab
+    // switches between them. Only the images change, so the switching still works.
+    if (favicon) {
+      const busy = PageConfig.getOption('courseKitFaviconBusy') || favicon;
+      document
+        .querySelectorAll<HTMLLinkElement>('link.favicon')
+        .forEach(link => {
+          // The stock type says .ico; the browser reads the real one from the image.
+          link.removeAttribute('type');
+          link.href = link.classList.contains('busy') ? busy : favicon;
+        });
     }
 
     // Loading screen: JupyterLab shows an orange planet with three moons while it
