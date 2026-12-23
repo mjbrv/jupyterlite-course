@@ -83,13 +83,13 @@ import {
   lessonStatus,
   movePaths,
   naturalCompare,
+  manifestProblems,
   parseManifest,
   readStore,
   recordVisit,
   searchFolder,
   setDone,
   summarize,
-  titleFromPath,
   withManifest
 } from './course';
 import { ICourseActions, ICourseView, renderHome, renderPanel } from './coursenav';
@@ -97,7 +97,7 @@ import { LessonProgress } from './lessonprogress';
 import { isMarkdownPath, redirectCommand } from './mdpreview';
 import { splitIntoChunks, toSpeakableText } from './narration';
 import { IPlayerBarView, PlayerBar } from './playerbar';
-import { RunState, runOutcome, runStatusText } from './runstatus';
+import { RunState, runOutcome, runStatusText, wasSkipped } from './runstatus';
 import {
   errorLine,
   explainError,
@@ -123,7 +123,7 @@ import {
 import { buildCommandBar, SearchBox } from './commandbar';
 import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
 import { lessonEnd, renderLessonEnd } from './lessonend';
-import { addPlainStatus, IPlainStatus, notebookToolbar } from './notebookchrome';
+import { addPlainStatus, frontWidget, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import {
   CheckOutcome,
@@ -877,7 +877,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
       status.textContent =
         running && run?.stopping ? 'Stopping…' : runStatusText(state, run?.ms, run?.line);
       // The column is narrow; the whole status shows on hover.
-      status.title = status.textContent;
+      status.title =
+        state === 'skipped'
+          ? 'Not run: a cell above stopped with an error. Fix it, then run again.'
+          : status.textContent;
       // The status line comes and goes, and the prompt below moves with it.
       layoutSide(cell);
     }
@@ -980,6 +983,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
     });
     NotebookActions.executed.connect((_, { cell, success, error }) => {
       if (cell.model.type === 'code' && !cell.isDisposed) {
+        if (wasSkipped(success, error)) {
+          setRun(cell, 'skipped');
+          return;
+        }
         setRun(cell, runOutcome(success, error?.errorName), errorLine(error?.traceback ?? []));
       }
     });
@@ -2812,6 +2819,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
     let fromManifest = false;
     /** course.json's entries by path, for its title and minutes overrides. */
     let manifestEntries = new Map<string, IManifestLesson>();
+    /** What is wrong with course.json, shown to the author in the Lessons panel. */
+    let courseProblems: string[] = [];
     let loading = true;
     let progress = readStore(loadJSON(progressKey));
     let current: string | undefined;
@@ -2858,7 +2867,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       progress,
       summary: summarize(lessons, progress),
       current,
-      loading
+      loading,
+      problems: courseProblems
     });
 
     const actions: ICourseActions = {
@@ -3001,46 +3011,72 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       return found.sort((a, b) => naturalCompare(a.path, b.path));
     }
 
+    /**
+     * Read course.json, if there is one. `course` is null when there is none or
+     * it cannot be used (then lessons are found by their marker instead);
+     * `problems` says what is wrong with it either way.
+     */
     async function fromCourseFile(): Promise<{
-      title?: string;
-      lessons: ILessonInfo[];
-      entries: IManifestLesson[];
-    } | null> {
-      let manifest;
+      course: { title?: string; lessons: ILessonInfo[]; entries: IManifestLesson[] } | null;
+      problems: string[];
+    }> {
+      let text: string;
       try {
         // Look before reading, so a folder without one logs no "not found".
         const root = await contents.get('', { content: true });
         const names = ((root.content ?? []) as Array<{ name: string }>).map(i => i.name);
         if (!names.includes(MANIFEST)) {
-          return null;
+          return { course: null, problems: [] };
         }
         const file = await contents.get(MANIFEST, { content: true, type: 'file', format: 'text' });
-        manifest = parseManifest(JSON.parse(String(file.content)));
+        text = String(file.content);
       } catch {
-        return null;
+        return { course: null, problems: [] };
       }
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch (error) {
+        const why = error instanceof Error ? error.message : String(error);
+        return { course: null, problems: [`It is not valid JSON (${why}).`] };
+      }
+      const problems = manifestProblems(json);
+      const manifest = parseManifest(json);
       if (!manifest) {
-        return null;
+        return { course: null, problems };
       }
       const listed = await Promise.all(
-        manifest.lessons.map(async entry => {
-          const info: ILessonInfo = (await readLesson(entry.path, true).catch(() => null)) ?? {
-            path: entry.path,
-            title: titleFromPath(entry.path)
-          };
-          return withManifest(info, entry);
+        manifest.lessons.map(async (entry, i) => {
+          if (!entry.path.endsWith('.ipynb')) {
+            return null; // manifestProblems already says so
+          }
+          const read = await readLesson(entry.path, true).catch(() => null);
+          if (!read) {
+            problems.push(`Lesson ${i + 1} ("${entry.path}") was not found: is the path right?`);
+            return null;
+          }
+          return withManifest(read, entry);
         })
       );
-      return { title: manifest.title, lessons: listed, entries: manifest.lessons };
+      // Learners see only the lessons that open; the author sees why the rest do not.
+      const found = listed.filter((l): l is ILessonInfo => !!l);
+      // Whole-file problems first, then each lesson's, in lesson order.
+      const lessonNo = (p: string) => Number(/^Lesson (\d+)/.exec(p)?.[1] ?? 0);
+      problems.sort((a, b) => lessonNo(a) - lessonNo(b));
+      return {
+        course: { title: manifest.title, lessons: found, entries: manifest.lessons },
+        problems
+      };
     }
 
     async function discover(): Promise<void> {
       const mine = ++generation;
-      const course = await fromCourseFile();
+      const { course, problems } = await fromCourseFile();
       const found = course ? course.lessons : await scan();
       if (mine !== generation) {
         return;
       }
+      courseProblems = problems;
       fromManifest = !!course;
       manifestTitle = course?.title;
       manifestEntries = new Map((course?.entries ?? []).map(e => [e.path, e]));
@@ -3351,7 +3387,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
     });
 
     function updateCrumbs(): void {
-      const w = app.shell.currentWidget;
+      // Right after a reload nothing has focus yet: the visible tab stands in.
+      const w = frontWidget(app);
       const isHome = !!w?.node.querySelector(':scope > .jp-Launcher, :scope.jp-Launcher');
       const path = w instanceof NotebookPanel ? w.context.path : undefined;
       const index = path ? lessons.findIndex(l => l.path === path) : -1;
@@ -3377,6 +3414,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         })
       : null;
     app.shell.currentChanged?.connect(updateCrumbs);
+    // The tabs from last time come back after the lessons may have been drawn.
+    void app.restored.then(updateCrumbs);
 
     // ----- Search: lessons, files and commands -----
     /** Every file in the course, read the first time the search opens. */

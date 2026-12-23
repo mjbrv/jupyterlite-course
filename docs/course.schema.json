@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/mjbrv/koolgee/main/docs/course.schema.json",
+  "title": "koolGee course.json",
+  "description": "Lists a course's lessons, in order, for koolGee. Put it at the top of the folder koolGee serves. Without one, koolGee lists every notebook marked as a lesson, in file-name order.",
+  "type": "object",
+  "required": ["lessons"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "This schema's address, so editors check the file as you type.",
+      "type": "string"
+    },
+    "title": {
+      "description": "The course's name, shown in the Lessons panel, the course home and the breadcrumb. Defaults to the folder's name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "lessons": {
+      "description": "The lessons, in the order learners take them. Each is a notebook path from the top of the folder, or an object with a path and the title and minutes to show for it.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "description": "A notebook path from the top of the folder, such as \"intro.ipynb\" or \"rag/01-basics.ipynb\".",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\.ipynb$"
+          },
+          {
+            "type": "object",
+            "required": ["path"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "description": "A notebook path from the top of the folder.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\.ipynb$"
+              },
+              "title": {
+                "description": "The lesson's title. Defaults to the notebook's \"course\" metadata title, then its first heading, then its file name.",
+                "type": "string",
+                "minLength": 1
+              },
+              "minutes": {
+                "description": "About how long the lesson takes, in minutes. Defaults to the notebook's \"course\" metadata, then an \"≈ 20 min\" on its title card.",
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

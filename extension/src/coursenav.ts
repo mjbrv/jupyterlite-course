@@ -25,6 +25,8 @@ export interface ICourseView {
   current?: string;
   /** True while lessons are still being looked for the first time. */
   loading: boolean;
+  /** What is wrong with course.json, for the course's author. */
+  problems?: ReadonlyArray<string>;
 }
 
 export interface ICourseActions {
@@ -152,6 +154,21 @@ export function renderPanel(
   tools.append(homeBtn, refresh);
   head.append(titles, tools);
   host.append(head);
+
+  if (view.problems?.length) {
+    const box = el('div', 'kg-course-problems');
+    box.setAttribute('role', 'status');
+    box.append(el('p', 'kg-course-problems-title', 'course.json needs a fix'));
+    const list = el('ul', 'kg-course-problems-list');
+    for (const problem of view.problems.slice(0, 5)) {
+      list.append(el('li', '', problem));
+    }
+    if (view.problems.length > 5) {
+      list.append(el('li', '', `…and ${view.problems.length - 5} more.`));
+    }
+    box.append(list);
+    host.append(box);
+  }
 
   if (view.lessons.length) {
     host.append(

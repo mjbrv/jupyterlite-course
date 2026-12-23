@@ -69,6 +69,8 @@
 }
 
 .kg-cb-crumbs > .kg-cb-course:only-child {
+  /* Alone, it may use the whole breadcrumb: 40% would cut it needlessly. */
+  max-width: 100%;
   color: var(--jp-ui-font-color0);
   font-weight: 600;
 }

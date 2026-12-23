@@ -112,3 +112,34 @@ test('marks a lesson complete from the keyboard', async ({ page }) => {
   await page.keyboard.press(' ');
   await expect(end.getByRole('button', { name: 'Mark lesson complete' })).toBeVisible();
 });
+
+test('says what is wrong with course.json and lists only the lessons that open', async ({
+  page
+}) => {
+  await open(page);
+  const url = `/api/contents/course.json?token=${TOKEN}`;
+  const course = {
+    title: 'Web Basics',
+    lesson: [],
+    lessons: ['lesson-01-html-and-css.ipynb', 'missing.ipynb', 'notes.md']
+  };
+  const put = await page.request.put(url, {
+    data: { type: 'file', format: 'text', content: JSON.stringify(course) }
+  });
+  expect(put.ok()).toBe(true);
+  try {
+    await page.getByRole('button', { name: 'Look for lessons again' }).click();
+    const panel = page.getByRole('region', { name: 'Lessons' });
+    await expect(panel.locator('.kg-panel-title')).toHaveText('Web Basics');
+    const note = panel.locator('.kg-course-problems');
+    await expect(note).toContainText('course.json needs a fix');
+    await expect(note.locator('li')).toHaveText([
+      'Unknown field "lesson": use "title" and "lessons".',
+      'Lesson 2 ("missing.ipynb") was not found: is the path right?',
+      'Lesson 3 ("notes.md") is not a notebook: its path should end in .ipynb.'
+    ]);
+    await expect(panel.locator('.kg-lesson-button')).toHaveCount(1);
+  } finally {
+    await page.request.delete(url);
+  }
+});

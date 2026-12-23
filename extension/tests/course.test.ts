@@ -10,6 +10,7 @@ import {
   lessonStatus,
   minutesIn,
   naturalCompare,
+  manifestProblems,
   parseManifest,
   readStore,
   recordVisit,
@@ -87,6 +88,54 @@ describe('parseManifest', () => {
     expect(parseManifest({ title: 'x' })).toBeNull();
     expect(parseManifest('nope')).toBeNull();
     expect(parseManifest(null)).toBeNull();
+  });
+});
+
+declare const require: unknown;
+
+describe('manifestProblems', () => {
+  it('finds nothing wrong with a good file', () => {
+    expect(
+      manifestProblems({
+        $schema: 'https://example.com/course.schema.json',
+        title: 'AI Engineering',
+        lessons: ['intro.ipynb', { path: 'rag/1.ipynb', title: 'RAG', minutes: 30 }]
+      })
+    ).toEqual([]);
+  });
+
+  it('names each problem so the author can fix it', () => {
+    expect(manifestProblems([])).toEqual(['It should be an object: { "lessons": [ ... ] }.']);
+    expect(manifestProblems({ title: 'x', lesson: ['a.ipynb'] })).toEqual([
+      'Unknown field "lesson": use "title" and "lessons".',
+      '"lessons" is missing: list the lesson notebooks, in order.'
+    ]);
+    expect(manifestProblems({ lessons: [] })).toEqual([
+      '"lessons" is empty: list the lesson notebooks, in order.'
+    ]);
+    expect(
+      manifestProblems({
+        title: '',
+        lessons: ['notes.md', 3, { path: '' }, { path: 'a.ipynb', name: 'A', minutes: 0, title: 5 }]
+      })
+    ).toEqual([
+      '"title" should be some text.',
+      'Lesson 1 ("notes.md") is not a notebook: its path should end in .ipynb.',
+      'Lesson 2 should be a notebook path or { "path": ... }.',
+      'Lesson 3 has no notebook path.',
+      'Lesson 4 has unknown field "name": use "path", "title" and "minutes".',
+      'Lesson 4\'s "title" should be some text.',
+      'Lesson 4\'s "minutes" should be a number above 0.'
+    ]);
+  });
+
+  it('agrees with the schema in docs/ on which fields exist', () => {
+    // Jest runs in Node; the extension's types do not include it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const schema = (require as (p: string) => any)('../../docs/course.schema.json');
+    expect(Object.keys(schema.properties).sort()).toEqual(['$schema', 'lessons', 'title']);
+    const entry = schema.properties.lessons.items.oneOf[1];
+    expect(Object.keys(entry.properties).sort()).toEqual(['minutes', 'path', 'title']);
   });
 });
 

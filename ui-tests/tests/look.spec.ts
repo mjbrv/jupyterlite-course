@@ -140,3 +140,22 @@ test('keeps stock toolbar items hidden in the overflow popup', async ({
     await expect(popup.locator(`[data-jp-item-name="${name}"]`)).toBeHidden();
   }
 });
+
+test('marks the cells Run all skipped after an error, and does not count them', async ({
+  page
+}) => {
+  await page.goto(`/lab/tree/stops.ipynb?reset&token=${TOKEN}`);
+  await expect(page.locator('#jupyterlab-splash')).toHaveCount(0, {
+    timeout: 60_000
+  });
+  const toolbar = page.locator('.jp-NotebookPanel-toolbar');
+  await expect(toolbar.locator('.kg-kernel-pill')).toHaveText('Python ready', {
+    timeout: 60_000
+  });
+  await toolbar.locator('.kg-tb-runall').click();
+  const bars = page.locator('.jp-Notebook .jp-Cell .jp-course-runbar');
+  await expect(bars.nth(1)).toHaveAttribute('data-state', 'error', { timeout: 60_000 });
+  await expect(bars.nth(2)).toHaveAttribute('data-state', 'skipped');
+  await expect(bars.nth(2).locator('.jp-course-run-status')).toHaveText('Skipped');
+  await expect(page.locator('.kg-plain-status')).toContainText('2 of 3 cells run');
+});

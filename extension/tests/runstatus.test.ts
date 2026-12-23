@@ -1,4 +1,4 @@
-import { formatDuration, runOutcome, runStatusText } from '../src/runstatus';
+import { formatDuration, runOutcome, runStatusText, wasSkipped } from '../src/runstatus';
 
 describe('formatDuration', () => {
   it.each([
@@ -44,5 +44,16 @@ describe('runStatusText', () => {
     expect(runStatusText('done', 312)).toBe('Ran in 0.3 s');
     expect(runStatusText('error')).toBe('Error');
     expect(runStatusText('stopped')).toBe('Stopped');
+  });
+});
+
+describe('wasSkipped', () => {
+  it('tells a cell dropped after an earlier error from a real error', () => {
+    expect(wasSkipped(false, { errorName: undefined })).toBe(true);
+    expect(wasSkipped(false, { errorName: '' })).toBe(true);
+    expect(wasSkipped(false, { errorName: 'ZeroDivisionError' })).toBe(false);
+    expect(wasSkipped(true, null)).toBe(false);
+    expect(wasSkipped(false, null)).toBe(false);
+    expect(runStatusText('skipped')).toBe('Skipped');
   });
 });

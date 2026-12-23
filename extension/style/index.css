@@ -623,6 +623,10 @@
   content: '\2715\00a0';
 }
 
+.jp-course-runbar[data-state='skipped'] .jp-course-run-status {
+  color: var(--jp-ui-font-color3);
+}
+
 .jp-course-runbar[data-state='running'] .jp-course-run-status {
   animation: jp-course-running 1.2s ease-in-out infinite;
 }

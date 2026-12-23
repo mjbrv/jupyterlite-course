@@ -184,6 +184,28 @@
   line-height: 1.5;
 }
 
+/* What is wrong with course.json, for the course's author. */
+.kg-course-problems {
+  margin: 4px 12px 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--jp-warn-color1) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--jp-warn-color1) 8%, var(--jp-layout-color1));
+  font-size: var(--jp-ui-font-size0);
+  line-height: 1.45;
+  color: var(--jp-ui-font-color1);
+}
+
+.kg-course-problems-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.kg-course-problems-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
 /* ---------- The course home, at the top of the launcher ---------- */
 .kg-home {
   --kg-accent: var(--jp-brand-color1);

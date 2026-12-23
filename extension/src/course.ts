@@ -164,6 +164,70 @@ export function parseManifest(json: unknown): IManifest | null {
   return title ? { title, lessons } : { lessons };
 }
 
+const COURSE_KEYS = ['$schema', 'title', 'lessons'];
+const LESSON_KEYS = ['path', 'title', 'minutes'];
+
+/**
+ * What is wrong with a course.json, in words a course author can act on;
+ * empty when nothing is. parseManifest still reads what it can, so this is
+ * for telling the author, not for refusing the file. The same rules are in
+ * docs/course.schema.json, for editors.
+ */
+export function manifestProblems(json: unknown): string[] {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    return ['It should be an object: { "lessons": [ ... ] }.'];
+  }
+  const problems: string[] = [];
+  const raw = json as Record<string, unknown>;
+  const unknown = (keys: string[], allowed: string[]) =>
+    keys.filter(k => !allowed.includes(k)).map(k => `"${k}"`);
+  const extra = unknown(Object.keys(raw), COURSE_KEYS);
+  if (extra.length) {
+    problems.push(`Unknown field ${extra.join(', ')}: use "title" and "lessons".`);
+  }
+  if (raw.title !== undefined && (typeof raw.title !== 'string' || !raw.title.trim())) {
+    problems.push('"title" should be some text.');
+  }
+  if (!Array.isArray(raw.lessons)) {
+    problems.push('"lessons" is missing: list the lesson notebooks, in order.');
+    return problems;
+  }
+  raw.lessons.forEach((item, i) => {
+    const at = `Lesson ${i + 1}`;
+    const checkPath = (p: unknown) => {
+      if (typeof p !== 'string' || !p.trim()) {
+        problems.push(`${at} has no notebook path.`);
+      } else if (!p.trim().endsWith('.ipynb')) {
+        problems.push(`${at} ("${p.trim()}") is not a notebook: its path should end in .ipynb.`);
+      }
+    };
+    if (typeof item === 'string') {
+      checkPath(item);
+      return;
+    }
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      problems.push(`${at} should be a notebook path or { "path": ... }.`);
+      return;
+    }
+    const entry = item as Record<string, unknown>;
+    checkPath(entry.path);
+    const bad = unknown(Object.keys(entry), LESSON_KEYS);
+    if (bad.length) {
+      problems.push(`${at} has unknown field ${bad.join(', ')}: use "path", "title" and "minutes".`);
+    }
+    if (entry.title !== undefined && (typeof entry.title !== 'string' || !entry.title.trim())) {
+      problems.push(`${at}'s "title" should be some text.`);
+    }
+    if (entry.minutes !== undefined && !(typeof entry.minutes === 'number' && entry.minutes > 0)) {
+      problems.push(`${at}'s "minutes" should be a number above 0.`);
+    }
+  });
+  if (!raw.lessons.length) {
+    problems.push('"lessons" is empty: list the lesson notebooks, in order.');
+  }
+  return problems;
+}
+
 /** The learner's state in one lesson. */
 export function lessonStatus(progress: ILessonProgress | undefined): LessonStatus {
   if (!progress) {
