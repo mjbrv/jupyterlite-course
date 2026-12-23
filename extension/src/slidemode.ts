@@ -1,8 +1,9 @@
 /**
  * Slide mode. A notebook with slides beside it (`lab.ipynb` and
  * `lab.slides.html`) gets a "Notebook | Slides" switch in its toolbar, also on
- * Alt+S. The slides fill the window, or just the notebook's tab; the notebook
- * stays open underneath, so its kernel, outputs and place are untouched.
+ * Alt+S (Ctrl+Option+S on a Mac). The slides fill the window, or just the
+ * notebook's tab; the notebook stays open underneath, so its kernel, outputs and
+ * place are untouched.
  */
 import { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IToolbarWidgetRegistry, showErrorMessage } from '@jupyterlab/apputils';
@@ -27,6 +28,10 @@ export const CMD_SLIDES = 'course-kit:toggle-slides';
 const IDLE_MS = 1800;
 /** Show the stage even if the deck has not said it is ready by then. */
 const READY_MS = 3000;
+/** How long a page that has loaded may take to answer. */
+const ANSWER_MS = 1000;
+
+const SHORTCUT = /^Mac/.test(navigator.platform) ? 'Ctrl+Option+S' : 'Alt+S';
 
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="${path}"/></svg>`;
@@ -43,6 +48,24 @@ function button(html: string, title: string, onClick: () => void): HTMLButtonEle
   node.setAttribute('aria-label', title);
   node.addEventListener('click', onClick);
   return node;
+}
+
+/** The notebook in front; the tracker alone also remembers one behind another tab. */
+function notebookInFront(app: JupyterFrontEnd, tracker: INotebookTracker): NotebookPanel | null {
+  const panel = tracker.currentWidget;
+  // Nothing is current until something has had focus, right after a page load.
+  const current = app.shell.currentWidget;
+  return panel && (!current || current === panel) ? panel : null;
+}
+
+/** Whether any of a cell is in the visible part of its notebook. */
+function inView(cell: HTMLElement, panel: NotebookPanel): boolean {
+  if (!cell.isConnected) {
+    return false; // scrolled so far away that JupyterLab took it off the page
+  }
+  const c = cell.getBoundingClientRect();
+  const view = panel.content.outerNode.getBoundingClientRect();
+  return c.height > 0 && c.bottom > view.top && c.top < view.bottom;
 }
 
 /** One showing of a deck, over the window or over its notebook. */
@@ -62,7 +85,7 @@ class Stage {
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.title = title;
     this.frame.srcdoc = deckPage(html);
-    this.frame.addEventListener('load', this.reveal);
+    this.frame.addEventListener('load', this.onLoad);
 
     this.bar.className = 'kg-stage-bar';
     this.previous = button(ICON_PREVIOUS, 'Previous slide', () => this.act('previous'));
@@ -71,7 +94,6 @@ class Stage {
       this.fill = !this.fill;
       this.hooks.onFill(this.fill);
       this.place();
-      this.frame.focus();
       this.wake();
     });
     const back = button('Notebook', 'Back to the notebook (Esc)', () => this.act('leave'));
@@ -82,25 +104,31 @@ class Stage {
 
     this.node.append(this.frame, this.bar);
     this.node.classList.add('kg-idle');
-    this.node.addEventListener('keydown', this.onKeydown);
+    // Before JupyterLab's own shortcuts, which listen on the document.
+    window.addEventListener('keydown', this.onKeydown, true);
+    this.bar.addEventListener('click', e => {
+      // After a click with a pointer (not the keyboard) the keys go to the
+      // slides again, and the bar can hide.
+      if (e.detail > 0 && this.node.isConnected) {
+        this.frame.focus();
+      }
+    });
     this.bar.addEventListener('mousemove', this.wake);
     this.bar.addEventListener('focusin', this.wake);
     window.addEventListener('message', this.onMessage);
     window.addEventListener('resize', this.follow);
     this.resize.observe(panel.content.node);
-    this.readyTimer = window.setTimeout(this.reveal, READY_MS);
+    this.readyTimer = window.setTimeout(this.onSilence, READY_MS);
     document.body.append(this.node);
     this.place();
     this.draw();
   }
 
-  get fillsWindow(): boolean {
-    return this.fill;
-  }
-
   dispose(): void {
     window.clearTimeout(this.idleTimer);
     window.clearTimeout(this.readyTimer);
+    window.clearTimeout(this.answerTimer);
+    window.removeEventListener('keydown', this.onKeydown, true);
     window.removeEventListener('message', this.onMessage);
     window.removeEventListener('resize', this.follow);
     this.resize.disconnect();
@@ -119,13 +147,17 @@ class Stage {
     this.draw();
   }
 
-  private send(message: { show?: number; idle?: boolean }): void {
+  private send(message: { show?: number; idle?: boolean; ping?: boolean }): void {
     // The sandboxed page has no origin to name; the message holds nothing private.
     this.frame.contentWindow?.postMessage({ channel: CHANNEL, ...message }, '*');
   }
 
   private draw(): void {
     this.position.textContent = `${this.index + 1} / ${this.count}`;
+    if (this.index === 0 && document.activeElement === this.previous) {
+      // A disabled button drops the focus, and the keys with it.
+      this.frame.focus();
+    }
     this.previous.disabled = this.index === 0;
     // A page without slides is shown whole, with nothing to page through.
     this.pager.forEach(n => (n.hidden = this.count === 0));
@@ -162,17 +194,49 @@ class Stage {
     }
   };
 
+  /**
+   * Ask each page that loads for an answer. One that gives none cannot pass on
+   * keys or movement: a link led out of the deck, or its script was stopped.
+   * The bar then stays in view as the way back. (The deck's own "ready" may
+   * come before or after its load event, so it cannot tell the two apart.)
+   */
+  private onLoad = (): void => {
+    this.reveal();
+    window.clearTimeout(this.answerTimer);
+    this.answerTimer = window.setTimeout(this.onSilence, ANSWER_MS);
+    this.send({ ping: true });
+  };
+
+  private onSilence = (): void => {
+    this.answers = false;
+    this.count = 0;
+    this.draw();
+    this.setIdle(false);
+    this.reveal();
+  };
+
   private onMessage = (e: MessageEvent): void => {
     if (e.source !== this.frame.contentWindow) {
       return;
     }
     const m = readMessage(e.data);
     if (m?.type === 'ready') {
+      this.answers = true;
       this.count = m.count;
       this.index = 0;
+      this.setIdle(true);
       this.send({ idle: true });
       this.draw();
       this.reveal();
+    } else if (m?.type === 'pong') {
+      window.clearTimeout(this.answerTimer);
+      if (!this.answers) {
+        // Only slow, not gone.
+        this.answers = true;
+        this.count = m.count;
+        this.draw();
+        this.wake();
+      }
     } else if (m?.type === 'action') {
       this.act(m.action);
     } else if (m?.type === 'pointer') {
@@ -180,10 +244,17 @@ class Stage {
     }
   };
 
-  /** Keys while the focus is on the control bar; the deck passes on its own. */
+  /**
+   * Keys while the focus is on the control bar, or nowhere while the slides
+   * fill the window; the deck passes on its own.
+   */
   private onKeydown = (e: KeyboardEvent): void => {
+    const at = e.target as Node;
+    if (!this.node.contains(at) && !(this.fill && at === document.body)) {
+      return;
+    }
     const action = slideAction(e);
-    if (!action || (e.key === ' ' && (e.target as Element).closest('button'))) {
+    if (!action || (e.key === ' ' && (at as Element).closest('button'))) {
       return;
     }
     e.preventDefault();
@@ -195,7 +266,9 @@ class Stage {
     this.setIdle(false);
     window.clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => {
-      if (!this.bar.matches(':hover, :focus-within')) {
+      if (this.bar.matches(':hover') || this.bar.querySelector(':focus-visible')) {
+        this.wake(); // in use: look again later
+      } else if (this.answers) {
         this.setIdle(true);
       }
     }, IDLE_MS);
@@ -217,8 +290,11 @@ class Stage {
   private pager: HTMLElement[];
   private index = 0;
   private count = 0;
+  /** The page now in the frame passes on keys and movement. */
+  private answers = false;
   private idleTimer = 0;
   private readyTimer = 0;
+  private answerTimer = 0;
   private resize = new ResizeObserver(() => this.follow());
 }
 
@@ -248,7 +324,8 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
       node?.querySelector('.kg-to-slides')?.setAttribute('aria-pressed', String(showing));
     };
 
-    const close = () => {
+    /** `refocus` is off when the user has already moved on to another tab. */
+    const close = (refocus = true) => {
       request++;
       if (!open) {
         return;
@@ -260,12 +337,13 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
         return;
       }
       drawSwitch(panel);
-      if (panel.isVisible) {
-        // Focusing the active cell may scroll to it; keep the reader's place.
-        const scroller = panel.content.outerNode;
-        const top = scroller.scrollTop;
-        panel.content.activate();
-        scroller.scrollTop = top;
+      if (refocus && panel.isVisible) {
+        if (panel.content.activeCell && !inView(panel.content.activeCell.node, panel)) {
+          // Activating would scroll to the active cell; keep the reader's place.
+          panel.content.node.focus({ preventScroll: true });
+        } else {
+          panel.content.activate();
+        }
       }
     };
 
@@ -274,7 +352,7 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
       if (!path || open?.panel === panel) {
         return;
       }
-      close();
+      close(false);
       const mine = ++request;
       let html: string;
       try {
@@ -292,11 +370,18 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
         return;
       }
       const stage = new Stage(panel, app.shell.node, html, PathExt.basename(path), fill, {
-        onLeave: close,
+        onLeave: () => close(),
         onFill: now => (fill = now)
       });
       open = { panel, stage };
       drawSwitch(panel);
+    };
+
+    /** PathExt.dirname drops the drive from a file at the top of one ("RTC:lab.ipynb"). */
+    const folderOf = (path: string): string => {
+      const drive = contents.driveName(path);
+      const folder = PathExt.dirname(contents.localPath(path));
+      return drive ? `${drive}:${folder}` : folder;
     };
 
     /** Look for the slides file. Listing the folder avoids a 404 for each notebook without one. */
@@ -304,7 +389,7 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
       const path = slidesPath(panel.context.path);
       let found = false;
       try {
-        const folder = path && (await contents.get(PathExt.dirname(path), { content: true }));
+        const folder = path && (await contents.get(folderOf(path), { content: true }));
         found =
           !!folder && (folder.content as Array<{ path: string }>).some(item => item.path === path);
       } catch {
@@ -329,9 +414,9 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
         widget.addClass('kg-view-switch');
         widget.node.setAttribute('role', 'group');
         widget.node.setAttribute('aria-label', 'View');
-        const notebook = button(`${ICON_NOTEBOOK}<span>Notebook</span>`, 'Show the notebook', close);
+        const notebook = button(`${ICON_NOTEBOOK}<span>Notebook</span>`, 'Show the notebook', () => close());
         notebook.classList.add('kg-to-notebook');
-        const slides = button(`${ICON_SLIDES}<span>Slides</span>`, 'Show the slides (Alt+S)', () => {
+        const slides = button(`${ICON_SLIDES}<span>Slides</span>`, `Show the slides (${SHORTCUT})`, () => {
           void show(panel);
         });
         slides.classList.add('kg-to-slides');
@@ -375,23 +460,31 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
     });
     contents.fileChanged.connect((_, change) => {
       const paths = [change.oldValue?.path, change.newValue?.path];
-      if (change.type !== 'save' && paths.some(p => p?.endsWith('.slides.html'))) {
+      if (!paths.some(p => p?.endsWith('.slides.html'))) {
+        return;
+      }
+      // An upload is a save too; saving slides already known changes nothing.
+      const panel = tracker.currentWidget;
+      if (change.type !== 'save' || (panel && !hasSlides.has(panel))) {
         recheck();
       }
     });
     app.shell.currentChanged?.connect(() => {
       if (open && app.shell.currentWidget !== open.panel) {
-        close();
+        close(false);
       }
     });
 
     app.commands.addCommand(CMD_SLIDES, {
       label: 'Show Slides',
       caption: 'Switch between the notebook and its slides',
-      isToggled: () => !!open && open.panel === tracker.currentWidget,
-      isEnabled: () => !!tracker.currentWidget && hasSlides.has(tracker.currentWidget),
+      isToggled: () => !!open && open.panel === notebookInFront(app, tracker),
+      isEnabled: () => {
+        const panel = notebookInFront(app, tracker);
+        return !!panel && hasSlides.has(panel);
+      },
       execute: () => {
-        const panel = tracker.currentWidget;
+        const panel = notebookInFront(app, tracker);
         if (open) {
           close();
         } else if (panel) {
@@ -399,6 +492,11 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
         }
       }
     });
-    app.commands.addKeyBinding({ command: CMD_SLIDES, keys: ['Alt S'], selector: 'body' });
+    app.commands.addKeyBinding({
+      command: CMD_SLIDES,
+      keys: ['Alt S'],
+      macKeys: ['Ctrl Alt S'], // Option+S alone types a letter there
+      selector: 'body'
+    });
   }
 };

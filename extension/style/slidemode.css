@@ -81,8 +81,14 @@
   background: #fff;
 }
 
-/* The frame would swallow the pointer while a sidebar is being resized. */
-body.lm-mod-override-cursor .kg-stage iframe {
+/* The toolbar's overflow popup hangs over the notebook, so over the stage too. */
+body:has(> .kg-in-tab) > .jp-Toolbar-responsive-popup.jp-ThemedContainer {
+  z-index: 6;
+}
+
+/* The frame would swallow the pointer while a sidebar is being resized; Lumino
+   adds this element for as long as that takes. */
+body:has(> .lm-cursor-backdrop) .kg-stage iframe {
   pointer-events: none;
 }
 

@@ -20,7 +20,10 @@ describe('slideAction', () => {
   });
   it('leaves on Alt+S whatever letter it types', () => {
     expect(slideAction({ key: 'ß', code: 'KeyS', altKey: true })).toBe('leave');
+    expect(slideAction({ key: 's', code: 'Semicolon', altKey: true })).toBe('leave'); // Dvorak
+    expect(slideAction({ key: 's', code: 'KeyS', altKey: true, ctrlKey: true })).toBe('leave'); // Mac
     expect(slideAction({ key: 's', code: 'KeyS' })).toBeUndefined();
+    expect(slideAction({ key: 's', code: 'KeyS', ctrlKey: true })).toBeUndefined();
   });
   it('leaves browser shortcuts and other keys alone', () => {
     expect(slideAction({ key: 'ArrowLeft', altKey: true })).toBeUndefined();
@@ -40,11 +43,17 @@ describe('moveTo', () => {
   it('goes on from the last slide into the notebook', () => {
     expect(moveTo('next', 2, 3)).toBe('leave');
   });
+  it('only leaves a page without slides when asked to', () => {
+    expect(moveTo('next', 0, 0)).toBe(0);
+    expect(moveTo('last', 0, 0)).toBe(0);
+    expect(moveTo('leave', 0, 0)).toBe('leave');
+  });
 });
 
 describe('readMessage', () => {
   it('reads what a deck may say', () => {
     expect(readMessage({ channel: CHANNEL, type: 'ready', count: 3 })).toEqual({ type: 'ready', count: 3 });
+    expect(readMessage({ channel: CHANNEL, type: 'pong', count: 0 })).toEqual({ type: 'pong', count: 0 });
     expect(readMessage({ channel: CHANNEL, type: 'action', action: 'next' })).toEqual({
       type: 'action',
       action: 'next'

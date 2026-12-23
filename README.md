@@ -116,7 +116,7 @@ marker, so they never get the strip.
 ### Slides beside a notebook
 
 Put a web page named after the notebook next to it, and the notebook gets a
-**Notebook | Slides** switch in its toolbar (also Alt+S):
+**Notebook | Slides** switch in its toolbar (also Alt+S, or Ctrl+Option+S on a Mac):
 
 ```
 lab.ipynb
@@ -128,12 +128,13 @@ lab.slides.html
 - → and Space go on, ← goes back, Home and End jump, Esc returns to the notebook. Going on from
   the last slide returns to the notebook too, which suits a recording. The notebook keeps its
   kernel, outputs and place.
-- Move the mouse for a control bar; **Show in tab** there keeps the sidebar and toolbar in view.
+- Move the mouse or tap for a control bar; **Show in tab** there keeps the sidebar and toolbar in view.
 - The file is read again each time the slides open. After adding one from another program, click
   back into koolGee and the switch appears.
 - Slides run in a sandbox: scripts work, but they cannot reach koolGee, its files or the kernel.
   So put CSS and images inside the page (images as `data:` URIs) or link them from the web;
   relative links to files in the course do not load.
+- If a link leads out of the slides, the control bar stays in view as the way back.
 - Renaming a notebook does not rename its slides.
 
 ### Styled content

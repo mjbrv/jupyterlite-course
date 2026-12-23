@@ -56,6 +56,8 @@ const server = spawn(
     '--ip=localhost',
     `--port=${PORT}`,
     '--ServerApp.port_retries=0',
+    // The tests reach the app as `window.jupyterapp`.
+    '--LabApp.expose_app_in_browser=True',
     `--IdentityProvider.token=${TOKEN}`
   ],
   {

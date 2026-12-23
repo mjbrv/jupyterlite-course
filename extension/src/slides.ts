@@ -18,7 +18,7 @@ export function slidesPath(notebookPath: string): string | undefined {
 
 export type SlideAction = 'next' | 'previous' | 'first' | 'last' | 'leave';
 
-/** Keys while slides are open. Alt+S leaves too; see `slideAction`. */
+/** Keys while slides are open. The shortcut that opened them leaves too; see `slideAction`. */
 export const SLIDE_KEYS: Readonly<Record<string, SlideAction>> = {
   ArrowRight: 'next',
   PageDown: 'next',
@@ -41,12 +41,15 @@ export interface IKey {
 
 /** What a key press does while slides are open, if anything. */
 export function slideAction(e: IKey): SlideAction | undefined {
-  if (e.ctrlKey || e.metaKey || e.shiftKey) {
+  if (e.metaKey || e.shiftKey) {
     return undefined;
   }
   if (e.altKey) {
-    // By place, not letter: Option+S types "ß" on a Mac.
-    return e.code === 'KeyS' ? 'leave' : undefined;
+    // Alt+S, or Ctrl+Option+S on a Mac. By place too: Option+S types "ß" there.
+    return e.key.toLowerCase() === 's' || e.code === 'KeyS' ? 'leave' : undefined;
+  }
+  if (e.ctrlKey) {
+    return undefined;
   }
   return Object.prototype.hasOwnProperty.call(SLIDE_KEYS, e.key) ? SLIDE_KEYS[e.key] : undefined;
 }
@@ -57,13 +60,17 @@ export function slideAction(e: IKey): SlideAction | undefined {
  * the slides into the notebook.
  */
 export function moveTo(action: SlideAction, index: number, count: number): number | 'leave' {
+  if (action === 'leave') {
+    return 'leave';
+  }
+  if (count === 0) {
+    return index; // a page without slides has nothing to go on from
+  }
   switch (action) {
-    case 'leave':
-      return 'leave';
     case 'first':
       return 0;
     case 'last':
-      return Math.max(0, count - 1);
+      return count - 1;
     case 'previous':
       return Math.max(0, index - 1);
     case 'next':
@@ -77,6 +84,7 @@ export const CHANNEL = 'koolgee-slides';
 /** What a deck's page may say. Anything else it sends is ignored. */
 export type DeckMessage =
   | { type: 'ready'; count: number }
+  | { type: 'pong'; count: number }
   | { type: 'action'; action: SlideAction }
   | { type: 'pointer' };
 
@@ -88,9 +96,9 @@ export function readMessage(data: unknown): DeckMessage | undefined {
   if (!m || typeof m !== 'object' || m.channel !== CHANNEL) {
     return undefined;
   }
-  if (m.type === 'ready') {
+  if (m.type === 'ready' || m.type === 'pong') {
     const count = Number(m.count);
-    return Number.isInteger(count) && count >= 0 ? { type: 'ready', count } : undefined;
+    return Number.isInteger(count) && count >= 0 ? { type: m.type, count } : undefined;
   }
   if (m.type === 'action') {
     return ACTIONS.includes(m.action)
@@ -115,7 +123,7 @@ html.kg-idle, html.kg-idle * { cursor: none !important; }
 @media (prefers-reduced-motion: reduce) { html.kg-deck .kg-slide { transition: none; } }
 `;
 
-/** Runs inside the deck's page. `slideAction` is repeated here in short form. */
+/** Runs inside the deck's page. `slideAction` is repeated here in short form: keep the two alike. */
 const DECK_SCRIPT = `(() => {
   const KEYS = ${JSON.stringify(SLIDE_KEYS)};
   const root = document.documentElement;
@@ -132,17 +140,22 @@ const DECK_SCRIPT = `(() => {
   };
   addEventListener('message', e => {
     if (e.source !== parent || !e.data || e.data.channel !== '${CHANNEL}') return;
+    if (e.data.ping) post({ type: 'pong', count: slides.length });
     if (typeof e.data.show === 'number') show(e.data.show);
     if (typeof e.data.idle === 'boolean') root.classList.toggle('kg-idle', e.data.idle);
   });
   addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.defaultPrevented || e.metaKey || e.shiftKey || (e.ctrlKey && !e.altKey)) return;
     const at = e.target instanceof Element ? e.target : root;
-    let action = e.altKey ? (e.code === 'KeyS' ? 'leave' : undefined) : KEYS[e.key];
+    const action = e.altKey
+      ? (e.key.toLowerCase() === 's' || e.code === 'KeyS' ? 'leave' : undefined)
+      : KEYS[e.key];
     if (!action) return;
+    if (e.key !== 'Escape') {
+      if (at.closest('input, textarea, select, audio, video, [contenteditable]')) return;
+    }
     if (action !== 'leave') {
       if (!slides.length) return; // a plain page: the keys scroll it
-      if (at.closest('input, textarea, select, audio, video, [contenteditable]')) return;
       if (e.key === ' ' && at.closest('button, a, summary')) return;
     }
     e.preventDefault();
@@ -153,6 +166,10 @@ const DECK_SCRIPT = `(() => {
     // The first one only says where the pointer already was.
     if (x !== undefined && (x !== e.screenX || y !== e.screenY)) post({ type: 'pointer' });
     x = e.screenX; y = e.screenY;
+  });
+  // A finger does not move first: a tap asks for the control bar.
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') post({ type: 'pointer' });
   });
   show(0);
   post({ type: 'ready', count: slides.length });

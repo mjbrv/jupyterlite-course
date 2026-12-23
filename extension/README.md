@@ -31,6 +31,9 @@ Around the course:
 
 In notebooks:
 
+- **Slides beside a notebook**: `lab.slides.html` next to `lab.ipynb` adds a **Notebook | Slides**
+  switch to its toolbar (Alt+S, or Ctrl+Option+S on a Mac) that shows the slides full window or in
+  the tab, and goes back to the notebook as it was
 - **Friendlier errors**: an error output gets a plain-language explanation with the line it happened
   on, and the full traceback folded under it; outputs get a Copy button
 - **▶ play button on each cell** that has narration attached
