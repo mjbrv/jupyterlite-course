@@ -17,6 +17,7 @@
  *     "metadata": { "course": { "lesson": true } }
  *   showing the current part (from # and ## headings) and how far down the reader is.
  *   Its close button hides it on that open notebook.
+ * - A Notebook | Slides switch on notebooks with a `<name>.slides.html` beside them.
  */
 import {
   ILayoutRestorer,
@@ -123,6 +124,7 @@ import {
 import { buildCommandBar, SearchBox } from './commandbar';
 import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
 import { lessonEnd, renderLessonEnd } from './lessonend';
+import { CMD_SLIDES, slideMode } from './slidemode';
 import { addPlainStatus, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import {
@@ -3491,6 +3493,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       add(CMD_HOME, {}, undefined);
       add(CMD_SHOW_LESSONS, {}, undefined);
       add(CMD_SIMPLE_MODE, {}, undefined);
+      add(CMD_SLIDES, {}, undefined);
       const walk = (menu: Menu, trail: string[], depth: number) => {
         for (const item of menu.items) {
           if (item.type === 'command') {
@@ -3614,6 +3617,7 @@ export default [
   simpleMode,
   courseNav,
   notebookToolbar,
+  slideMode,
   sidebarLabels,
   updateNoticePlugin
 ];

@@ -1,0 +1,162 @@
+/* ==========================================================================
+   Slide mode (see src/slidemode.ts): the Notebook | Slides switch in the
+   toolbar and the stage the slides are shown on.
+   ========================================================================== */
+
+.jp-Toolbar > .kg-view-switch.jp-Toolbar-item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+  height: 26px;
+  margin: 0 8px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 999px;
+}
+
+.jp-Toolbar > .kg-view-switch.jp-Toolbar-item.lm-mod-hidden {
+  display: none;
+}
+
+.kg-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.kg-view-switch button:hover {
+  background: var(--jp-layout-color2);
+}
+
+.kg-view-switch button[aria-pressed='true'] {
+  color: var(--jp-ui-inverse-font-color1, #fff);
+  background: var(--jp-brand-color1);
+}
+
+.kg-view-switch button:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+/* ---------- Stage ----------
+   Under JupyterLab's dialogs and menus (10000), over everything else. In the
+   tab it only has to cover the notebook. */
+.kg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s;
+}
+
+.kg-stage.kg-in-tab {
+  inset: auto;
+  z-index: 5;
+}
+
+.kg-stage.kg-on {
+  opacity: 1;
+  visibility: visible;
+}
+
+.kg-stage iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+/* The frame would swallow the pointer while a sidebar is being resized. */
+body.lm-mod-override-cursor .kg-stage iframe {
+  pointer-events: none;
+}
+
+.kg-stage-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: #fff;
+  background: #141828;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+.kg-stage.kg-idle .kg-stage-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kg-stage-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+.kg-stage-bar button:hover:enabled {
+  background: #2b3150;
+}
+
+.kg-stage-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.kg-stage-bar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+.kg-stage-bar [hidden] {
+  display: none;
+}
+
+.kg-stage-bar .kg-stage-back {
+  font-weight: 600;
+  background: #5149d6;
+}
+
+.kg-stage-position {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-stage,
+  .kg-stage-bar {
+    transition: none;
+  }
+}
