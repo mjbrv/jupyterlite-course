@@ -25,6 +25,25 @@ test('shows the brand instead of JupyterLab', async ({ page }) => {
   await expect(page).not.toHaveTitle(/JupyterLab/);
 });
 
+test('shows the brand in the browser tab, idle and busy', async ({ page }) => {
+  await open(page);
+  const shown = page.locator('link[rel="icon"]');
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toHaveClass(/idle/);
+  await expect(shown).toHaveAttribute('href', /^data:image\/svg\+xml,.*koolGee%3C/);
+
+  const setBusy = () =>
+    page.evaluate(() => {
+      (window as any).ckBusy = (window as any).jupyterapp.status.setBusy();
+    });
+  await setBusy();
+  await expect(shown).toHaveClass(/busy/);
+  await expect(shown).toHaveAttribute('href', /^data:image\/svg\+xml,.*is%20busy%3C/);
+
+  await page.evaluate(() => (window as any).ckBusy.dispose());
+  await expect(shown).toHaveClass(/idle/);
+});
+
 test('picks a Course Kit theme from the top-bar dropdown', async ({ page }) => {
   await open(page);
   const html = page.locator('html');

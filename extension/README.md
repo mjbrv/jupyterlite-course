@@ -95,7 +95,8 @@ JupyterLab theme in Settings → Theme brings the stock look back.
   distribution makes them the default in `config/settings/overrides.json`.
 
 The notebook and side bar icons are replaced as well, and when a logo is configured the loading
-screen shows it instead of the Jupyter planet.
+screen shows it instead of the Jupyter planet. The browser tab icon is replaced when `courseKitFavicon` is
+set in the page config (`courseKitFaviconBusy` is the version shown while code runs).
 
 ## Settings
 

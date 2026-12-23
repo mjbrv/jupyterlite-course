@@ -193,12 +193,21 @@
                        },
                        {
                            "counter":  10,
+                           "time":  "20:51",
+                           "branch":  "glasses-tab-icon",
+                           "commit":  "d8f5b3b",
+                           "summary":  "Glasses browser tab icon",
+                           "description":  "Replaces Jupyter's browser tab icon with the koolGee glasses, with an amber dot while code runs. Adds courseKitFavicon and courseKitFaviconBusy to the page config.",
+                           "file":  "docs/changelogs/2026-12-22/10. glasses-browser-tab-icon-2026-12-22-2051.md"
+                        },
+                        {
+                            "counter":  11,
                            "time":  "20:54",
                            "branch":  "desktop-no-menu-bar",
                            "commit":  "224f717",
                            "summary":  "desktop window without menu bar",
                            "description":  "Removes the white menu bar from the desktop window. Open Folder, Open in Web Browser and About koolGee are now in the File menu, with Open Folder also in the ☰ menu.",
-                           "file":  "docs/changelogs/2026-12-22/10. desktop-window-without-menu-bar-2026-12-22-2054.md"
+                           "file":  "docs/changelogs/2026-12-22/11. desktop-window-without-menu-bar-2026-12-22-2054.md"
                        }
                    ]
 }
