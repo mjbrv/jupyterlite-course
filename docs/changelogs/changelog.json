@@ -181,6 +181,15 @@
                            "summary":  "slides folder for a course",
                            "description":  "koolGee also finds a notebook's slides in one slides folder at the top of the course, sorted into the same folders as the notebooks, so module folders hold only notebooks.",
                            "file":  "docs/changelogs/2026-12-22/8. slides-folder-for-a-course-2026-12-22-2005.md"
+                       },
+                       {
+                           "counter":  9,
+                           "time":  "20:35",
+                           "branch":  "glasses-logo",
+                           "commit":  "c1955d9",
+                           "summary":  "Cool glasses logo",
+                           "description":  "Replaces the play-button logo with a face in glasses, in the app, the loading screen and the Windows icon. Icon sizes up to 24 px use a simpler drawing, brand/logo-small.svg.",
+                           "file":  "docs/changelogs/2026-12-22/9. cool-glasses-logo-2026-12-22-2035.md"
                        }
                    ]
 }
