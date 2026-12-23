@@ -135,8 +135,8 @@ test('says what is wrong with course.json and lists only the lessons that open',
     await expect(note).toContainText('course.json needs a fix');
     await expect(note.locator('li')).toHaveText([
       'Unknown field "lesson": use "title" and "lessons".',
-      'Lesson 2 ("missing.ipynb") was not found: is the path right?',
-      'Lesson 3 ("notes.md") is not a notebook: its path should end in .ipynb.'
+      'Entry 2 in "lessons" ("missing.ipynb") was not found: is the path right?',
+      'Entry 3 in "lessons" ("notes.md") is not a notebook: its path should end in .ipynb.'
     ]);
     await expect(panel.locator('.kg-lesson-button')).toHaveCount(1);
   } finally {

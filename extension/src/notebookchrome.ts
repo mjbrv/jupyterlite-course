@@ -12,7 +12,7 @@
  */
 import { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IToolbarWidgetRegistry } from '@jupyterlab/apputils';
-import { INotebookTracker, NotebookActions, NotebookPanel } from '@jupyterlab/notebook';
+import { INotebookTracker, KernelError, NotebookActions, NotebookPanel } from '@jupyterlab/notebook';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import { Menu, Widget } from '@lumino/widgets';
 
@@ -374,7 +374,7 @@ export function addPlainStatus(
   NotebookActions.executed.connect((_, { notebook, cell, success, error }) => {
     const panel = tracker.find(p => p.content === notebook);
     // A cell skipped after an earlier one failed did not run.
-    if (!panel || cell.model.type !== 'code' || wasSkipped(success, error)) {
+    if (!panel || cell.model.type !== 'code' || wasSkipped(success, error, error instanceof KernelError)) {
       return;
     }
     let set = ran.get(panel);

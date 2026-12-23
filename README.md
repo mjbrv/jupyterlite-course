@@ -147,8 +147,9 @@ what order. There are two ways to tell them:
 | `$schema` | no | The line above. With it, VS Code, Cursor and other editors check the file and suggest fields as you type. |
 
 Nothing else is allowed. The full rules are in [docs/course.schema.json](docs/course.schema.json).
-If the file has a problem — not valid JSON, an unknown field, a path that is not a notebook or that
-does not exist — the Lessons panel says what is wrong under the course's name. When it cannot be read
+If the file has a problem — not valid JSON, an unknown field, a path that is not a notebook, does
+not exist or is listed twice — the Lessons panel says what is wrong under the course's name, naming
+each entry by its place in `lessons`. When it cannot be read
 at all, lessons are found by their markers instead. The panel looks again whenever `course.json` is
 saved.
 

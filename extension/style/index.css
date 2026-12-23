@@ -624,7 +624,7 @@
 }
 
 .jp-course-runbar[data-state='skipped'] .jp-course-run-status {
-  color: var(--jp-ui-font-color3);
+  color: var(--jp-ui-font-color2);
 }
 
 .jp-course-runbar[data-state='running'] .jp-course-run-status {

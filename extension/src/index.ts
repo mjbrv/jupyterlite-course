@@ -36,6 +36,7 @@ import { Cell, CodeCell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
 import {
   INotebookTracker,
+  KernelError,
   NotebookActions,
   NotebookPanel
 } from '@jupyterlab/notebook';
@@ -83,6 +84,7 @@ import {
   lessonStatus,
   movePaths,
   naturalCompare,
+  manifestEntryNumber,
   manifestProblems,
   parseManifest,
   readStore,
@@ -983,7 +985,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     });
     NotebookActions.executed.connect((_, { cell, success, error }) => {
       if (cell.model.type === 'code' && !cell.isDisposed) {
-        if (wasSkipped(success, error)) {
+        if (wasSkipped(success, error, error instanceof KernelError)) {
           setRun(cell, 'skipped');
           return;
         }
@@ -3046,13 +3048,14 @@ const courseNav: JupyterFrontEndPlugin<void> = {
         return { course: null, problems };
       }
       const listed = await Promise.all(
-        manifest.lessons.map(async (entry, i) => {
+        manifest.lessons.map(async entry => {
           if (!entry.path.endsWith('.ipynb')) {
             return null; // manifestProblems already says so
           }
           const read = await readLesson(entry.path, true).catch(() => null);
           if (!read) {
-            problems.push(`Lesson ${i + 1} ("${entry.path}") was not found: is the path right?`);
+            const at = manifestEntryNumber(json, entry.path);
+            problems.push(`Entry ${at} in "lessons" ("${entry.path}") was not found: is the path right?`);
             return null;
           }
           return withManifest(read, entry);
@@ -3060,8 +3063,8 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       );
       // Learners see only the lessons that open; the author sees why the rest do not.
       const found = listed.filter((l): l is ILessonInfo => !!l);
-      // Whole-file problems first, then each lesson's, in lesson order.
-      const lessonNo = (p: string) => Number(/^Lesson (\d+)/.exec(p)?.[1] ?? 0);
+      // Whole-file problems first, then each entry's, in the file's order.
+      const lessonNo = (p: string) => Number(/^Entry (\d+)/.exec(p)?.[1] ?? 0);
       problems.sort((a, b) => lessonNo(a) - lessonNo(b));
       return {
         course: { title: manifest.title, lessons: found, entries: manifest.lessons },

@@ -157,7 +157,8 @@ export function renderPanel(
 
   if (view.problems?.length) {
     const box = el('div', 'kg-course-problems');
-    box.setAttribute('role', 'status');
+    // Not a live region: the panel is redrawn as the learner scrolls.
+    box.setAttribute('role', 'note');
     box.append(el('p', 'kg-course-problems-title', 'course.json needs a fix'));
     const list = el('ul', 'kg-course-problems-list');
     for (const problem of view.problems.slice(0, 5)) {

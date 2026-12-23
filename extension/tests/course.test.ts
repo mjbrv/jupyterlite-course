@@ -10,6 +10,7 @@ import {
   lessonStatus,
   minutesIn,
   naturalCompare,
+  manifestEntryNumber,
   manifestProblems,
   parseManifest,
   readStore,
@@ -120,13 +121,29 @@ describe('manifestProblems', () => {
       })
     ).toEqual([
       '"title" should be some text.',
-      'Lesson 1 ("notes.md") is not a notebook: its path should end in .ipynb.',
-      'Lesson 2 should be a notebook path or { "path": ... }.',
-      'Lesson 3 has no notebook path.',
-      'Lesson 4 has unknown field "name": use "path", "title" and "minutes".',
-      'Lesson 4\'s "title" should be some text.',
-      'Lesson 4\'s "minutes" should be a number above 0.'
+      'Entry 1 in "lessons" ("notes.md") is not a notebook: its path should end in .ipynb.',
+      'Entry 2 in "lessons" should be a notebook path or { "path": ... }.',
+      'Entry 3 in "lessons" has no notebook path.',
+      'Entry 4 in "lessons" has unknown field "name": use "path", "title" and "minutes".',
+      'Entry 4 in "lessons": "title" should be some text.',
+      'Entry 4 in "lessons": "minutes" should be a number above 0.'
     ]);
+  });
+
+  it('reports a notebook listed twice, and keeps it once', () => {
+    const json = { lessons: ['a.ipynb', 'b.ipynb', { path: './a.ipynb', title: 'Again' }] };
+    expect(manifestProblems(json)).toEqual([
+      'Entry 3 in "lessons" ("./a.ipynb") repeats entry 1: list each notebook once.'
+    ]);
+    expect(parseManifest(json)!.lessons.map(l => l.path)).toEqual(['a.ipynb', 'b.ipynb']);
+  });
+
+  it('numbers an entry by its place in the file', () => {
+    const json = { lessons: [3, 'a.ipynb', { path: '/b.ipynb' }] };
+    expect(manifestEntryNumber(json, 'a.ipynb')).toBe(2);
+    expect(manifestEntryNumber(json, 'b.ipynb')).toBe(3);
+    expect(manifestEntryNumber(json, 'c.ipynb')).toBe(0);
+    expect(manifestEntryNumber(null, 'a.ipynb')).toBe(0);
   });
 
   it('agrees with the schema in docs/ on which fields exist', () => {

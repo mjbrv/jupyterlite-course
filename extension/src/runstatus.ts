@@ -19,14 +19,17 @@ export function formatDuration(ms: number): string {
 
 /**
  * Whether a run never happened: when a cell fails, the kernel drops the cells
- * queued behind it (Run all), and JupyterLab reports each as a failure with no
- * error name. A real error always has one.
+ * queued behind it (Run all) with an "aborted" reply, which JupyterLab reports
+ * as a KernelError with no error name. A real error in the code always has
+ * one. Other failures (the kernel is gone, say) are not kernel replies, so
+ * `kernelReply` must say whether `error` is one.
  */
 export function wasSkipped(
   success: boolean,
-  error?: { errorName?: string | null } | null
+  error: { errorName?: string | null } | null | undefined,
+  kernelReply: boolean
 ): boolean {
-  return !success && !!error && !error.errorName;
+  return !success && kernelReply && !!error && !error.errorName;
 }
 
 /**

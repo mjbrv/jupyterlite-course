@@ -49,11 +49,13 @@ describe('runStatusText', () => {
 
 describe('wasSkipped', () => {
   it('tells a cell dropped after an earlier error from a real error', () => {
-    expect(wasSkipped(false, { errorName: undefined })).toBe(true);
-    expect(wasSkipped(false, { errorName: '' })).toBe(true);
-    expect(wasSkipped(false, { errorName: 'ZeroDivisionError' })).toBe(false);
-    expect(wasSkipped(true, null)).toBe(false);
-    expect(wasSkipped(false, null)).toBe(false);
+    expect(wasSkipped(false, { errorName: undefined }, true)).toBe(true);
+    expect(wasSkipped(false, { errorName: '' }, true)).toBe(true);
+    expect(wasSkipped(false, { errorName: 'ZeroDivisionError' }, true)).toBe(false);
+    expect(wasSkipped(true, null, false)).toBe(false);
+    expect(wasSkipped(false, null, false)).toBe(false);
+    // A failure that is not a kernel reply (the kernel is gone) is no skip.
+    expect(wasSkipped(false, {}, false)).toBe(false);
     expect(runStatusText('skipped')).toBe('Skipped');
   });
 });
