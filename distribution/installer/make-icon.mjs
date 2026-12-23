@@ -1,4 +1,5 @@
 // Draws brand/logo.svg into koolgee/koolgee.ico (the app window, Start menu and installer icon).
+// Sizes up to 24 px use brand/logo-small.svg, a simpler drawing that stays clear when tiny.
 // Run it after changing the logo, from ui-tests (which has Playwright installed):
 //     cd ui-tests && node ../distribution/installer/make-icon.mjs
 import { createRequire } from 'node:module';
@@ -10,12 +11,15 @@ const require = createRequire(join(process.cwd(), 'noop.js'));
 const { chromium } = require('playwright');
 
 const distribution = join(dirname(fileURLToPath(import.meta.url)), '..');
-const svg = readFileSync(join(distribution, 'brand', 'logo.svg'), 'utf-8');
+const svgUrl = name =>
+  'data:image/svg+xml;base64,' + readFileSync(join(distribution, 'brand', name)).toString('base64');
+const logo = svgUrl('logo.svg');
+const smallLogo = svgUrl('logo-small.svg');
+const logoFor = size => (size <= 24 ? smallLogo : logo);
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const svgUrl = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
 
 /** The logo drawn at `size` pixels, as RGBA bytes, top row first. */
 async function rgba(size) {
@@ -31,7 +35,7 @@ async function rgba(size) {
         ctx.drawImage(img, 0, 0, n, n);
         return Array.from(ctx.getImageData(0, 0, n, n).data);
       },
-      [svgUrl, size]
+      [logoFor(size), size]
     )
   );
 }
@@ -45,7 +49,7 @@ async function image(size) {
   if (size >= 256) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(
-      `<style>html,body{margin:0;background:transparent}img{display:block}</style><img src="${svgUrl}" width="${size}" height="${size}">`
+      `<style>html,body{margin:0;background:transparent}img{display:block}</style><img src="${logoFor(size)}" width="${size}" height="${size}">`
     );
     return page.locator('img').screenshot({ omitBackground: true });
   }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img">
+  <title>koolGee</title>
+  <rect width="64" height="64" rx="15" fill="#6d28d9"/>
+  <circle cx="17.5" cy="32" r="12.5" fill="#fff"/>
+  <circle cx="46.5" cy="32" r="12.5" fill="#fff"/>
+  <circle cx="19" cy="32" r="5.5" fill="#6d28d9"/>
+  <path d="M43.5 26v12l9-6z" fill="#db2777" stroke="#db2777" stroke-width="2" stroke-linejoin="round"/>
+</svg>
