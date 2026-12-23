@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 318 64" role="img">
+  <title>koolGee</title>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#6d28d9"/>
+  <path d="M29 27.5q3-2.5 6 0" fill="none" stroke="#fff" stroke-width="4"/>
+  <circle cx="20" cy="28.5" r="11" fill="#fff"/>
+  <circle cx="44" cy="28.5" r="11" fill="#fff"/>
+  <circle cx="21.5" cy="28.5" r="4.75" fill="#6d28d9"/>
+  <path d="M41.5 23.5v10l8-5z" fill="#db2777" stroke="#db2777" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M24 46.5q8 6 16 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#1e1b2e" d="M80 8v39M97 21L80 36M87 30l12 17M109 34a13 13 0 1 0 26 0a13 13 0 1 0-26 0M145 34a13 13 0 1 0 26 0a13 13 0 1 0-26 0M182 8v39"/>
+    <path transform="translate(4)" stroke="#6d28d9" d="M226.8 13.7A19.5 19.5 0 1 0 232.5 28.5H219M243 34h26a13 13 0 1 0-4 9.4M279 34h26a13 13 0 1 0-4 9.4"/>
+  </g>
+</svg>
