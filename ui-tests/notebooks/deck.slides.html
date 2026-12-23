@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deck</title>
+<style>.slide { background: rgb(11, 23, 54); color: #fff; }</style>
+</head>
+<body>
+<main>
+  <section class="slide"><h1>First slide</h1><button>Demo</button></section>
+  <aside class="notes">Speaker notes</aside>
+  <section class="slide" style="background: rgb(252, 244, 238)"><h1>Second slide</h1></section>
+</main>
+<script>
+  let reached = 'nothing';
+  try { reached = parent.document.title; } catch { /* blocked, as it should be */ }
+  document.body.dataset.reached = reached;
+</script>
+</body>
+</html>
