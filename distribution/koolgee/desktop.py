@@ -5,8 +5,10 @@ window (WebView2, the engine Edge uses, on Windows), and shuts it down, kernels 
 when the window closes. The Start-menu shortcut the Windows installer makes runs this.
 
 Without a folder it opens the last one used, or `Documents/koolGee` the first time.
-The koolGee menu opens another folder. Needs `pip install "koolgee[desktop]"` (pywebview);
-without it, koolGee opens in the web browser instead.
+The window has no menu bar of its own: the page's File menu opens another folder, through
+the functions `run` exposes (extension/src/desktopapp.ts).
+Needs `pip install "koolgee[desktop]"` (pywebview); without it, koolGee opens in the web
+browser instead.
 """
 from __future__ import annotations
 
@@ -172,6 +174,11 @@ def page(title: str, text: str) -> str:
     </style></head><body><div class="box"><h1>{title}</h1><p>{text}</p></div></body></html>"""
 
 
+# On the page shown when koolGee could not start, where there are no menus to use.
+OPEN_FOLDER_BUTTON = (
+    '<br><br><button onclick="window.pywebview.api.choose_folder()">Open another folder…</button>'
+)
+
 # True while a document in the window has unsaved changes (JupyterLab marks its tab).
 HAS_UNSAVED_JS = "!!document.querySelector('.jp-mod-dirty')"
 # How often the window is asked about unsaved changes, in seconds.
@@ -219,17 +226,17 @@ class DesktopApp:
             else:
                 self.window.load_html(page(
                     f"{APP_NAME} could not start",
-                    "Details are in " + html.escape(str(server.log_path)),
+                    "Details are in " + html.escape(str(server.log_path)) + OPEN_FOLDER_BUTTON,
                 ))
         except Exception:
             if not self._closed:
                 raise
 
-    # -- menu ------------------------------------------------------------------------
+    # -- called from the page's menus --------------------------------------------------
     def choose_folder(self) -> None:
         import webview
 
-        # Menu actions run in their own thread, so the page can be asked directly.
+        # Calls from the page run in their own thread, so the page can be asked directly.
         try:
             unsaved = bool(self.window.evaluate_js(HAS_UNSAVED_JS))
         except Exception:
@@ -250,16 +257,6 @@ class DesktopApp:
     def open_in_browser(self) -> None:
         if self.server:
             webbrowser.open(self.server.url)
-
-    def menu(self):
-        from webview.menu import Menu, MenuAction, MenuSeparator
-
-        return [Menu(APP_NAME, [
-            MenuAction("Open Folder…", self.choose_folder),
-            MenuAction("Open in Web Browser", self.open_in_browser),
-            MenuSeparator(),
-            MenuAction(f"About {APP_NAME} {__version__}", self.show_about),
-        ])]
 
     def show_about(self) -> None:
         self.window.create_confirmation_dialog(
@@ -313,8 +310,8 @@ class DesktopApp:
             html=page(f"Starting {APP_NAME}…", ""),
             width=1360, height=880, min_size=(720, 480),
             text_select=True, zoomable=True, background_color="#faf7ff",
-            menu=self.menu(),
         )
+        self.window.expose(self.choose_folder, self.open_in_browser, self.show_about)
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self._start_watching
         icon = Path(__file__).with_name("koolgee.ico")

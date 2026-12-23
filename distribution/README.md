@@ -18,7 +18,8 @@ Pick one. Each way gets the Course Kit at the matching version, so there is noth
 3. Open **koolGee** from the Start menu (or the desktop icon, if you ticked it).
 
 koolGee opens in its own window. The first time, it opens `Documents\koolGee`; after that, the
-last folder you used. To open another, use **koolGee → Open Folder…** in the window's menu.
+last folder you used. To open another, use **☰ → Open Folder…**
+(in Full mode, **File → Open Folder…**).
 Closing the window stops koolGee and its kernels; if a file has unsaved changes, it asks first.
 
 The app brings its own Python. Packages you add from a notebook (`%pip install numpy`) go into

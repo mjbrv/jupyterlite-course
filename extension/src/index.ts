@@ -128,6 +128,7 @@ import { buildCommandBar, SearchBox } from './commandbar';
 import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
 import { lessonEnd, renderLessonEnd } from './lessonend';
 import { CMD_SLIDES, slideMode } from './slidemode';
+import { CMD_OPEN_FOLDER, DESKTOP_COMMANDS, desktopAction } from './desktopapp';
 import { addPlainStatus, frontWidget, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import {
@@ -2804,6 +2805,35 @@ const simpleMode: JupyterFrontEndPlugin<void> = {
   }
 };
 
+/**
+ * What the desktop window can do (see desktopapp.ts), in the File menu, which
+ * both modes and the search show. Hidden in a web browser.
+ */
+const desktopApp: JupyterFrontEndPlugin<void> = {
+  id: 'jupyterlab-course-kit:desktop-app',
+  description: "The koolGee desktop window's commands: open another folder, open in a web browser.",
+  autoStart: true,
+  activate: (app: JupyterFrontEnd) => {
+    for (const { id, action, label, caption } of DESKTOP_COMMANDS) {
+      app.commands.addCommand(id, {
+        label,
+        caption,
+        isVisible: () => !!desktopAction(action),
+        execute: () => desktopAction(action)?.()
+      });
+    }
+    void app.restored.then(() => {
+      const file = mainMenuBar(app)?.menus.find(m => m.id === 'jp-mainmenu-file');
+      if (file) {
+        file.addItem({ type: 'separator' });
+        for (const { id } of DESKTOP_COMMANDS) {
+          file.addItem({ command: id });
+        }
+      }
+    });
+  }
+};
+
 function safeGetItem(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -3389,6 +3419,7 @@ const courseNav: JupyterFrontEndPlugin<void> = {
       burger.addItem({ command: CMD_HOME });
       burger.addItem({ command: CMD_SHOW_LESSONS });
       burger.addItem({ command: CMD_SEARCH });
+      burger.addItem({ command: CMD_OPEN_FOLDER });
       burger.addItem({ type: 'separator' });
       const mode = readMode(document.body.dataset.kgMode);
       for (const menu of mainMenuBar(app)?.menus ?? []) {
@@ -3675,6 +3706,7 @@ export default [
   themeToggle,
   markdownPreview,
   simpleMode,
+  desktopApp,
   courseNav,
   notebookToolbar,
   slideMode,

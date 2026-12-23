@@ -111,19 +111,20 @@ def test_the_window_falls_back_to_the_browser_when_it_cannot_open(tmp_path, monk
     import sys
     import types
 
+    exposed = []
     fake = types.SimpleNamespace(
         settings={},
         create_window=lambda *a, **k: types.SimpleNamespace(
-            events=types.SimpleNamespace(closing=Hooks(), loaded=Hooks())
+            events=types.SimpleNamespace(closing=Hooks(), loaded=Hooks()),
+            expose=lambda *functions: exposed.extend(f.__name__ for f in functions),
         ),
         start=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no WebView2")),
     )
     monkeypatch.setitem(sys.modules, "webview", fake)
-    monkeypatch.setitem(sys.modules, "webview.menu", types.SimpleNamespace(
-        Menu=lambda *a: a, MenuAction=lambda *a: a, MenuSeparator=lambda: None
-    ))
     app = desktop.DesktopApp(tmp_path)
     assert app.run() is False
+    # The names extension/src/desktopapp.ts calls.
+    assert exposed == ["choose_folder", "open_in_browser", "show_about"]
     assert "no WebView2" in (desktop.data_dir() / "logs" / "desktop.log").read_text()
 
 
