@@ -190,6 +190,15 @@
                            "summary":  "Cool glasses logo",
                            "description":  "Replaces the play-button logo with a face in glasses, in the app, the loading screen and the Windows icon. Icon sizes up to 24 px use a simpler drawing, brand/logo-small.svg.",
                            "file":  "docs/changelogs/2026-12-22/9. cool-glasses-logo-2026-12-22-2035.md"
+                       },
+                       {
+                           "counter":  10,
+                           "time":  "20:54",
+                           "branch":  "desktop-no-menu-bar",
+                           "commit":  "224f717",
+                           "summary":  "desktop window without menu bar",
+                           "description":  "Removes the white menu bar from the desktop window. Open Folder, Open in Web Browser and About koolGee are now in the File menu, with Open Folder also in the ☰ menu.",
+                           "file":  "docs/changelogs/2026-12-22/10. desktop-window-without-menu-bar-2026-12-22-2054.md"
                        }
                    ]
 }
