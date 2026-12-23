@@ -17,7 +17,8 @@
  *     "metadata": { "course": { "lesson": true } }
  *   showing the current part (from # and ## headings) and how far down the reader is.
  *   Its close button hides it on that open notebook.
- * - A Notebook | Slides switch on notebooks with a `<name>.slides.html` beside them.
+ * - A Notebook | Slides switch on notebooks with a `<name>.slides.html`, beside them or in the
+ *   course's `slides` folder.
  */
 import {
   ILayoutRestorer,

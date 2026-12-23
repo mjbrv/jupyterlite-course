@@ -1,5 +1,5 @@
 /**
- * The slides beside a notebook: which file they are in, which keys move
+ * The slides of a notebook: which file they are in, which keys move
  * through them, and the page koolGee makes of that file. See slidemode.ts for
  * the switch and the stage.
  *
@@ -14,6 +14,57 @@ const NOTEBOOK = /\.ipynb$/i;
 /** `m1/lab.ipynb` -> `m1/lab.slides.html`; undefined when it is not a notebook. */
 export function slidesPath(notebookPath: string): string | undefined {
   return NOTEBOOK.test(notebookPath) ? notebookPath.replace(NOTEBOOK, '.slides.html') : undefined;
+}
+
+/** The folder at the top of a course that holds its slides, in the course's own folders. */
+const SLIDES_FOLDER = 'slides';
+
+/** What `findSlides` needs to know of an entry in a folder. */
+export interface IEntry {
+  name: string;
+  type: string;
+}
+
+/**
+ * The slides of a notebook, if there are any: beside it, or in a `slides`
+ * folder at any level above that repeats the folders down to the notebook
+ * (`slides/m1/lab.slides.html` for `m1/lab.ipynb`). The nearest wins.
+ *
+ * It lists folders instead of asking for the file, so a notebook without
+ * slides leaves no "404 Not Found" behind.
+ */
+export async function findSlides(
+  notebookPath: string,
+  list: (folder: string) => Promise<ReadonlyArray<IEntry>>
+): Promise<string | undefined> {
+  const parts = slidesPath(notebookPath)?.split('/');
+  const file = parts?.pop();
+  if (!parts || !file) {
+    return undefined;
+  }
+  const has = (entries: ReadonlyArray<IEntry>, name: string, folder: boolean) =>
+    entries.some(e => e.name === name && (e.type === 'directory') === folder);
+
+  for (let level = parts.length; level >= 0; level--) {
+    let at = parts.slice(0, level);
+    let entries = await list(at.join('/'));
+    if (level === parts.length && has(entries, file, false)) {
+      return [...at, file].join('/');
+    }
+    let there = true;
+    for (const folder of [SLIDES_FOLDER, ...parts.slice(level)]) {
+      there = has(entries, folder, true);
+      if (!there) {
+        break;
+      }
+      at = [...at, folder];
+      entries = await list(at.join('/'));
+    }
+    if (there && has(entries, file, false)) {
+      return [...at, file].join('/');
+    }
+  }
+  return undefined;
 }
 
 export type SlideAction = 'next' | 'previous' | 'first' | 'last' | 'leave';

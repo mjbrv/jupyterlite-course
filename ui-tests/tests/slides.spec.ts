@@ -193,6 +193,14 @@ test('leaves the focus with another notebook beside the slides', async ({ page }
   await expect(stage(page)).toHaveCount(0);
 });
 
+test("finds slides in the course's slides folder", async ({ page }) => {
+  await open(page, 'course/module_01/lab.ipynb');
+  await slidesButton(page).click();
+  await expect(slide(page, 'From the slides folder')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(stage(page)).toHaveCount(0);
+});
+
 test('shows the switch for slides uploaded into koolGee', async ({ page }) => {
   await open(page, 'plain.ipynb');
   await expect(page.locator('.kg-view-switch')).toBeAttached();

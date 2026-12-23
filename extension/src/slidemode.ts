@@ -1,6 +1,6 @@
 /**
- * Slide mode. A notebook with slides beside it (`lab.ipynb` and
- * `lab.slides.html`) gets a "Notebook | Slides" switch in its toolbar, also on
+ * Slide mode. A notebook with slides (`lab.slides.html` for `lab.ipynb`, beside
+ * it or in the course's `slides` folder) gets a "Notebook | Slides" switch in its toolbar, also on
  * Alt+S (Ctrl+Option+S on a Mac). The slides fill the window, or just the
  * notebook's tab; the notebook stays open underneath, so its kernel, outputs and
  * place are untouched.
@@ -15,11 +15,12 @@ import { frontWidget } from './notebookchrome';
 import {
   CHANNEL,
   deckPage,
+  findSlides,
+  IEntry,
   moveTo,
   readMessage,
   SlideAction,
-  slideAction,
-  slidesPath
+  slideAction
 } from './slides';
 
 export const SLIDES_ITEM = 'course-slides';
@@ -299,7 +300,7 @@ class Stage {
 
 export const slideMode: JupyterFrontEndPlugin<void> = {
   id: 'jupyterlab-course-kit:slide-mode',
-  description: 'A Notebook | Slides switch on notebooks that have a .slides.html file beside them.',
+  description: 'A Notebook | Slides switch on notebooks that have a .slides.html file.',
   autoStart: true,
   requires: [INotebookTracker],
   optional: [IToolbarWidgetRegistry],
@@ -311,6 +312,8 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
     const { contents } = app.serviceManager;
     const switches = new WeakMap<NotebookPanel, Widget>();
     const hasSlides = new WeakSet<NotebookPanel>();
+    /** Counts looks for a notebook's slides, so the latest one decides. */
+    const checks = new WeakMap<NotebookPanel, number>();
     let open: { panel: NotebookPanel; stage: Stage } | null = null;
     /** Counts requests, so a slow read cannot open slides after a later choice. */
     let request = 0;
@@ -347,14 +350,18 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
     };
 
     const show = async (panel: NotebookPanel) => {
-      const path = slidesPath(panel.context.path);
-      if (!path || open?.panel === panel) {
+      if (open?.panel === panel) {
         return;
       }
       close(false);
       const mine = ++request;
+      let path: string | undefined;
       let html: string;
       try {
+        path = await find(panel.context.path);
+        if (!path) {
+          throw new Error('The slides file is no longer there.');
+        }
         // Read every time, so slides changed on disk show their latest version.
         const model = await contents.get(path, { type: 'file', format: 'text', content: true });
         html = String(model.content);
@@ -376,26 +383,29 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
       drawSwitch(panel);
     };
 
-    /** PathExt.dirname drops the drive from a file at the top of one ("RTC:lab.ipynb"). */
-    const folderOf = (path: string): string => {
-      const drive = contents.driveName(path);
-      const folder = PathExt.dirname(contents.localPath(path));
-      return drive ? `${drive}:${folder}` : folder;
+    /** Where a notebook's slides are now. On an extra drive, paths start with its name ("RTC:"). */
+    const find = async (notebook: string): Promise<string | undefined> => {
+      const drive = contents.driveName(notebook);
+      const prefix = drive ? `${drive}:` : '';
+      const found = await findSlides(
+        contents.localPath(notebook),
+        async folder => (await contents.get(prefix + folder, { content: true })).content as IEntry[]
+      );
+      return found && prefix + found;
     };
 
-    /** Look for the slides file. Listing the folder avoids a 404 for each notebook without one. */
+    /** Show the switch if the notebook has slides. */
     const check = async (panel: NotebookPanel) => {
-      const path = slidesPath(panel.context.path);
-      let found = false;
+      const mine = (checks.get(panel) ?? 0) + 1;
+      checks.set(panel, mine);
+      let found: boolean;
       try {
-        const folder = path && (await contents.get(folderOf(path), { content: true }));
-        found =
-          !!folder && (folder.content as Array<{ path: string }>).some(item => item.path === path);
+        found = !!(await find(panel.context.path));
       } catch {
         return; // The server is away: keep what was known.
       }
-      if (panel.isDisposed || slidesPath(panel.context.path) !== path) {
-        return;
+      if (panel.isDisposed || checks.get(panel) !== mine) {
+        return; // Closed, or a later look is under way.
       }
       if (found) {
         hasSlides.add(panel);
