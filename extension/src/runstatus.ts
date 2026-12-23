@@ -1,5 +1,5 @@
 /** What the Run button on a code cell is showing. */
-export type RunState = 'idle' | 'running' | 'done' | 'error' | 'stopped';
+export type RunState = 'idle' | 'running' | 'done' | 'error' | 'stopped' | 'skipped';
 
 /** A run time a learner can read at a glance: "0.3 s", "42 s", "2 min 5 s". */
 export function formatDuration(ms: number): string {
@@ -15,6 +15,21 @@ export function formatDuration(ms: number): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return seconds ? `${minutes} min ${seconds} s` : `${minutes} min`;
+}
+
+/**
+ * Whether a run never happened: when a cell fails, the kernel drops the cells
+ * queued behind it (Run all) with an "aborted" reply, which JupyterLab reports
+ * as a KernelError with no error name. A real error in the code always has
+ * one. Other failures (the kernel is gone, say) are not kernel replies, so
+ * `kernelReply` must say whether `error` is one.
+ */
+export function wasSkipped(
+  success: boolean,
+  error: { errorName?: string | null } | null | undefined,
+  kernelReply: boolean
+): boolean {
+  return !success && kernelReply && !!error && !error.errorName;
 }
 
 /**
@@ -42,6 +57,8 @@ export function runStatusText(state: RunState, ms = 0, line: number | null = nul
       return line ? `Error on line ${line}` : 'Error';
     case 'stopped':
       return 'Stopped';
+    case 'skipped':
+      return 'Skipped';
     default:
       return '';
   }

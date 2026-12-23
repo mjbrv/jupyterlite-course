@@ -113,6 +113,49 @@ marker, so they never get the strip.
 
 `content/audio/welcome.mp3` is only a placeholder chime. Replace it with your own recording.
 
+### Listing the lessons: `course.json`
+
+The Lessons panel, the course home and the breadcrumb need to know which notebooks are lessons and in
+what order. There are two ways to tell them:
+
+- **Mark each lesson** (right-click → **Lesson: Mark This Notebook as a Lesson**). Lessons are then
+  listed in file-name order, so name them `lesson-01-…`, `lesson-02-…`. Notebooks up to two folders
+  deep are found.
+- **List them in a `course.json`** at the top of the folder (`content/` here). Use this when the order
+  is not the file-name order, when lessons sit deeper in folders, or to set the course's name. A
+  `course.json` wins over the markers: only the notebooks it lists are lessons, even unmarked ones.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/mjbrv/koolgee/main/docs/course.schema.json",
+  "title": "AI Engineering",
+  "lessons": [
+    "intro.ipynb",
+    { "path": "rag/01-basics.ipynb", "title": "Retrieval basics", "minutes": 30 },
+    "rag/02-evaluation.ipynb"
+  ]
+}
+```
+
+| Field | Required | What it does |
+|---|---|---|
+| `title` | no | The course's name. Defaults to the folder's name. |
+| `lessons` | yes | The lessons, in order. Each is a notebook path from the top of the folder, or an object: |
+| `lessons[].path` | yes | The notebook's path, ending in `.ipynb`. |
+| `lessons[].title` | no | The title to show. Defaults to the notebook's `course.title` metadata, then its first heading, then its file name. |
+| `lessons[].minutes` | no | About how long it takes. Defaults to the notebook's `course.minutes` metadata, then an `≈ 20 min` on its title card. |
+| `$schema` | no | The line above. With it, VS Code, Cursor and other editors check the file and suggest fields as you type. |
+
+Nothing else is allowed. The full rules are in [docs/course.schema.json](docs/course.schema.json).
+If the file has a problem — not valid JSON, an unknown field, a path that is not a notebook, does
+not exist or is listed twice — the Lessons panel says what is wrong under the course's name, naming
+each entry by its place in `lessons`. When it cannot be read
+at all, lessons are found by their markers instead. The panel looks again whenever `course.json` is
+saved.
+
+Learners' progress is kept by lesson path, and follows a lesson when it is renamed or moved inside
+koolGee. Editing a path in `course.json` by hand starts that lesson's progress over.
+
 ### Styled content
 These classes work in **Markdown cells** and in `%%html` cells:
 
