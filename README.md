@@ -156,15 +156,23 @@ saved.
 Learners' progress is kept by lesson path, and follows a lesson when it is renamed or moved inside
 koolGee. Editing a path in `course.json` by hand starts that lesson's progress over.
 
-### Slides beside a notebook
+### Slides for a notebook
 
-Put a web page named after the notebook next to it, and the notebook gets a
+Add a web page named after the notebook, and the notebook gets a
 **Notebook | Slides** switch in its toolbar (also Alt+S, or Ctrl+Option+S on a Mac):
 
 ```
-lab.ipynb
-lab.slides.html
+my-course/
+  module_01/
+    lab.ipynb
+  slides/
+    module_01/
+      lab.slides.html
 ```
+
+The `slides` folder sits at the top of the course and repeats its folders. The page can also sit
+right beside the notebook; if there are both, the one beside it is used.
+
 
 - Every element with `class="slide"` is one slide, shown at 16:9. Elements with `class="notes"`
   are hidden. A page without slides is shown whole.
@@ -178,7 +186,7 @@ lab.slides.html
   So put CSS and images inside the page (images as `data:` URIs) or link them from the web;
   relative links to files in the course do not load.
 - If a link leads out of the slides, the control bar stays in view as the way back.
-- Renaming a notebook does not rename its slides.
+- Renaming or moving a notebook does not do the same to its slides.
 
 ### Styled content
 These classes work in **Markdown cells** and in `%%html` cells:

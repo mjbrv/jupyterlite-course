@@ -1,4 +1,4 @@
-import { CHANNEL, deckPage, moveTo, readMessage, slideAction, slidesPath } from '../src/slides';
+import { CHANNEL, deckPage, findSlides, moveTo, readMessage, slideAction, slidesPath } from '../src/slides';
 
 describe('slidesPath', () => {
   it('sits beside the notebook', () => {
@@ -8,6 +8,48 @@ describe('slidesPath', () => {
   it('is only for notebooks', () => {
     expect(slidesPath('notes.md')).toBeUndefined();
     expect(slidesPath('a.ipynb.txt')).toBeUndefined();
+  });
+});
+
+describe('findSlides', () => {
+  /** Finds among these files; listing a folder that is not there fails, as on the server. */
+  const find = (notebook: string, ...files: string[]) =>
+    findSlides(notebook, async folder => {
+      const start = folder ? `${folder}/` : '';
+      const inside = [notebook, ...files].filter(f => f.startsWith(start));
+      if (!inside.length) {
+        throw new Error(`404 ${folder}`);
+      }
+      return inside.map(f => {
+        const [name, ...deeper] = f.slice(start.length).split('/');
+        return { name, type: deeper.length ? 'directory' : 'file' };
+      });
+    });
+
+  it('looks beside the notebook', async () => {
+    expect(await find('m1/lab.ipynb', 'm1/lab.slides.html')).toBe('m1/lab.slides.html');
+    expect(await find('lab.ipynb', 'lab.slides.html')).toBe('lab.slides.html');
+  });
+  it("looks in the course's slides folder, in the same folders", async () => {
+    expect(await find('m1/lab.ipynb', 'slides/m1/lab.slides.html')).toBe('slides/m1/lab.slides.html');
+    expect(await find('lab.ipynb', 'slides/lab.slides.html')).toBe('slides/lab.slides.html');
+    expect(await find('a/course/m1/lab.ipynb', 'a/course/slides/m1/lab.slides.html')).toBe(
+      'a/course/slides/m1/lab.slides.html'
+    );
+  });
+  it('takes the nearest', async () => {
+    expect(await find('m1/lab.ipynb', 'm1/lab.slides.html', 'slides/m1/lab.slides.html')).toBe(
+      'm1/lab.slides.html'
+    );
+    expect(await find('c/m1/lab.ipynb', 'slides/c/m1/lab.slides.html', 'c/slides/m1/lab.slides.html')).toBe(
+      'c/slides/m1/lab.slides.html'
+    );
+  });
+  it("does not take another notebook's slides", async () => {
+    expect(await find('m1/lab.ipynb', 'slides/m2/lab.slides.html')).toBeUndefined();
+    expect(await find('m1/lab.ipynb', 'slides/lab.slides.html')).toBeUndefined();
+    expect(await find('m1/lab.ipynb', 'slides')).toBeUndefined(); // a file of that name
+    expect(await find('notes.md', 'notes.slides.html')).toBeUndefined();
   });
 });
 
