@@ -11,6 +11,7 @@ import { PathExt } from '@jupyterlab/coreutils';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import { Widget } from '@lumino/widgets';
 
+import { frontWidget } from './notebookchrome';
 import {
   CHANNEL,
   deckPage,
@@ -53,9 +54,7 @@ function button(html: string, title: string, onClick: () => void): HTMLButtonEle
 /** The notebook in front; the tracker alone also remembers one behind another tab. */
 function notebookInFront(app: JupyterFrontEnd, tracker: INotebookTracker): NotebookPanel | null {
   const panel = tracker.currentWidget;
-  // Nothing is current until something has had focus, right after a page load.
-  const current = app.shell.currentWidget;
-  return panel && (!current || current === panel) ? panel : null;
+  return panel && frontWidget(app) === panel ? panel : null;
 }
 
 /** Whether any of a cell is in the visible part of its notebook. */

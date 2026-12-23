@@ -157,12 +157,21 @@
                        },
                        {
                            "counter":  6,
+                           "time":  "19:33",
+                           "branch":  "course-json-docs-polish",
+                           "commit":  "705cfc5",
+                           "summary":  "course.json schema and polish",
+                           "description":  "course.json gets a JSON schema, README docs and a Lessons panel note on its problems; cells Run all skips after an error show Skipped, and the breadcrumb is right after a reload.",
+                           "file":  "docs/changelogs/2026-12-22/6. course-json-schema-and-polish-2026-12-22-1933.md"
+                       },
+                       {
+                           "counter":  7,
                            "time":  "19:22",
                            "branch":  "slide-mode",
                            "commit":  "34e0132",
                            "summary":  "slide mode for notebooks",
                            "description":  "A notebook with a .slides.html file beside it gets a Notebook | Slides switch (Alt+S), so a lab intro can be shown full window while recording and the notebook keeps its kernel and place.",
-                           "file":  "docs/changelogs/2026-12-22/6. slide-mode-for-notebooks-2026-12-22-1922.md"
+                           "file":  "docs/changelogs/2026-12-22/7. slide-mode-for-notebooks-2026-12-22-1922.md"
                        }
                    ]
 }

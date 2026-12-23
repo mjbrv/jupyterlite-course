@@ -12,11 +12,12 @@
  */
 import { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IToolbarWidgetRegistry } from '@jupyterlab/apputils';
-import { INotebookTracker, NotebookActions, NotebookPanel } from '@jupyterlab/notebook';
+import { INotebookTracker, KernelError, NotebookActions, NotebookPanel } from '@jupyterlab/notebook';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import { Menu, Widget } from '@lumino/widgets';
 
 import { kernelLabel, pillState } from './kernelpill';
+import { wasSkipped } from './runstatus';
 import { cellsText, savedText, statusLine } from './plainstatus';
 
 /** The toolbar items' names; their places are their ranks in schema/plugin.json. */
@@ -283,7 +284,7 @@ export const notebookToolbar: JupyterFrontEndPlugin<void> = {
  * (right after the page loads, say), JupyterLab has no current widget, so
  * the visible tab stands in.
  */
-function frontWidget(app: JupyterFrontEnd): Widget | null {
+export function frontWidget(app: JupyterFrontEnd): Widget | null {
   return app.shell.currentWidget ?? [...app.shell.widgets('main')].find(m => m.isVisible) ?? null;
 }
 
@@ -370,9 +371,10 @@ export function addPlainStatus(
     ]);
   };
 
-  NotebookActions.executed.connect((_, { notebook, cell }) => {
+  NotebookActions.executed.connect((_, { notebook, cell, success, error }) => {
     const panel = tracker.find(p => p.content === notebook);
-    if (!panel || cell.model.type !== 'code') {
+    // A cell skipped after an earlier one failed did not run.
+    if (!panel || cell.model.type !== 'code' || wasSkipped(success, error, error instanceof KernelError)) {
       return;
     }
     let set = ran.get(panel);

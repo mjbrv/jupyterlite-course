@@ -1,4 +1,4 @@
-import { formatDuration, runOutcome, runStatusText } from '../src/runstatus';
+import { formatDuration, runOutcome, runStatusText, wasSkipped } from '../src/runstatus';
 
 describe('formatDuration', () => {
   it.each([
@@ -44,5 +44,18 @@ describe('runStatusText', () => {
     expect(runStatusText('done', 312)).toBe('Ran in 0.3 s');
     expect(runStatusText('error')).toBe('Error');
     expect(runStatusText('stopped')).toBe('Stopped');
+  });
+});
+
+describe('wasSkipped', () => {
+  it('tells a cell dropped after an earlier error from a real error', () => {
+    expect(wasSkipped(false, { errorName: undefined }, true)).toBe(true);
+    expect(wasSkipped(false, { errorName: '' }, true)).toBe(true);
+    expect(wasSkipped(false, { errorName: 'ZeroDivisionError' }, true)).toBe(false);
+    expect(wasSkipped(true, null, false)).toBe(false);
+    expect(wasSkipped(false, null, false)).toBe(false);
+    // A failure that is not a kernel reply (the kernel is gone) is no skip.
+    expect(wasSkipped(false, {}, false)).toBe(false);
+    expect(runStatusText('skipped')).toBe('Skipped');
   });
 });

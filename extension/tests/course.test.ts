@@ -10,6 +10,8 @@ import {
   lessonStatus,
   minutesIn,
   naturalCompare,
+  manifestEntryNumber,
+  manifestProblems,
   parseManifest,
   readStore,
   recordVisit,
@@ -87,6 +89,70 @@ describe('parseManifest', () => {
     expect(parseManifest({ title: 'x' })).toBeNull();
     expect(parseManifest('nope')).toBeNull();
     expect(parseManifest(null)).toBeNull();
+  });
+});
+
+declare const require: unknown;
+
+describe('manifestProblems', () => {
+  it('finds nothing wrong with a good file', () => {
+    expect(
+      manifestProblems({
+        $schema: 'https://example.com/course.schema.json',
+        title: 'AI Engineering',
+        lessons: ['intro.ipynb', { path: 'rag/1.ipynb', title: 'RAG', minutes: 30 }]
+      })
+    ).toEqual([]);
+  });
+
+  it('names each problem so the author can fix it', () => {
+    expect(manifestProblems([])).toEqual(['It should be an object: { "lessons": [ ... ] }.']);
+    expect(manifestProblems({ title: 'x', lesson: ['a.ipynb'] })).toEqual([
+      'Unknown field "lesson": use "title" and "lessons".',
+      '"lessons" is missing: list the lesson notebooks, in order.'
+    ]);
+    expect(manifestProblems({ lessons: [] })).toEqual([
+      '"lessons" is empty: list the lesson notebooks, in order.'
+    ]);
+    expect(
+      manifestProblems({
+        title: '',
+        lessons: ['notes.md', 3, { path: '' }, { path: 'a.ipynb', name: 'A', minutes: 0, title: 5 }]
+      })
+    ).toEqual([
+      '"title" should be some text.',
+      'Entry 1 in "lessons" ("notes.md") is not a notebook: its path should end in .ipynb.',
+      'Entry 2 in "lessons" should be a notebook path or { "path": ... }.',
+      'Entry 3 in "lessons" has no notebook path.',
+      'Entry 4 in "lessons" has unknown field "name": use "path", "title" and "minutes".',
+      'Entry 4 in "lessons": "title" should be some text.',
+      'Entry 4 in "lessons": "minutes" should be a number above 0.'
+    ]);
+  });
+
+  it('reports a notebook listed twice, and keeps it once', () => {
+    const json = { lessons: ['a.ipynb', 'b.ipynb', { path: './a.ipynb', title: 'Again' }] };
+    expect(manifestProblems(json)).toEqual([
+      'Entry 3 in "lessons" ("./a.ipynb") repeats entry 1: list each notebook once.'
+    ]);
+    expect(parseManifest(json)!.lessons.map(l => l.path)).toEqual(['a.ipynb', 'b.ipynb']);
+  });
+
+  it('numbers an entry by its place in the file', () => {
+    const json = { lessons: [3, 'a.ipynb', { path: '/b.ipynb' }] };
+    expect(manifestEntryNumber(json, 'a.ipynb')).toBe(2);
+    expect(manifestEntryNumber(json, 'b.ipynb')).toBe(3);
+    expect(manifestEntryNumber(json, 'c.ipynb')).toBe(0);
+    expect(manifestEntryNumber(null, 'a.ipynb')).toBe(0);
+  });
+
+  it('agrees with the schema in docs/ on which fields exist', () => {
+    // Jest runs in Node; the extension's types do not include it.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const schema = (require as (p: string) => any)('../../docs/course.schema.json');
+    expect(Object.keys(schema.properties).sort()).toEqual(['$schema', 'lessons', 'title']);
+    const entry = schema.properties.lessons.items.oneOf[1];
+    expect(Object.keys(entry.properties).sort()).toEqual(['minutes', 'path', 'title']);
   });
 });
 

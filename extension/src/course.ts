@@ -125,9 +125,15 @@ export interface IManifest {
   lessons: IManifestLesson[];
 }
 
+/** A course.json path as the contents API names it: no leading "./" or "/". */
+function cleanPath(p: string): string {
+  return p.trim().replace(/^(\.\/|\/)+/, '');
+}
+
 /**
  * Read a course.json. Paths are taken from the top of the served folder, with
- * any leading "./" or "/" dropped. Returns null when the file says nothing usable.
+ * any leading "./" or "/" dropped, and a notebook listed twice is kept once.
+ * Returns null when the file says nothing usable.
  */
 export function parseManifest(json: unknown): IManifest | null {
   if (typeof json !== 'object' || json === null) {
@@ -137,7 +143,7 @@ export function parseManifest(json: unknown): IManifest | null {
   if (!Array.isArray(raw.lessons)) {
     return null;
   }
-  const clean = (p: string) => p.trim().replace(/^(\.\/|\/)+/, '');
+  const clean = cleanPath;
   const lessons: IManifestLesson[] = [];
   for (const item of raw.lessons) {
     if (typeof item === 'string' && clean(item)) {
@@ -159,9 +165,101 @@ export function parseManifest(json: unknown): IManifest | null {
       lessons.push(lesson);
     }
   }
+  // A notebook listed twice is one lesson, where it first appears.
+  const unique = lessons.filter((l, i) => lessons.findIndex(o => o.path === l.path) === i);
   const title =
     typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : undefined;
-  return title ? { title, lessons } : { lessons };
+  return title ? { title, lessons: unique } : { lessons: unique };
+}
+
+/**
+ * Where the lesson at `path` first appears in a course.json's "lessons", from
+ * 1, for messages to its author; 0 when it is not there.
+ */
+export function manifestEntryNumber(json: unknown, path: string): number {
+  const list = (json as { lessons?: unknown } | null)?.lessons;
+  if (!Array.isArray(list)) {
+    return 0;
+  }
+  const pathOf = (item: unknown) =>
+    typeof item === 'string'
+      ? item
+      : typeof (item as { path?: unknown } | null)?.path === 'string'
+        ? (item as { path: string }).path
+        : '';
+  return list.findIndex(item => cleanPath(pathOf(item)) === path) + 1;
+}
+
+const COURSE_KEYS = ['$schema', 'title', 'lessons'];
+const LESSON_KEYS = ['path', 'title', 'minutes'];
+
+/**
+ * What is wrong with a course.json, in words a course author can act on;
+ * empty when nothing is. parseManifest still reads what it can, so this is
+ * for telling the author, not for refusing the file. The same rules are in
+ * docs/course.schema.json, for editors.
+ */
+export function manifestProblems(json: unknown): string[] {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    return ['It should be an object: { "lessons": [ ... ] }.'];
+  }
+  const problems: string[] = [];
+  const raw = json as Record<string, unknown>;
+  const unknown = (keys: string[], allowed: string[]) =>
+    keys.filter(k => !allowed.includes(k)).map(k => `"${k}"`);
+  const extra = unknown(Object.keys(raw), COURSE_KEYS);
+  if (extra.length) {
+    problems.push(`Unknown field ${extra.join(', ')}: use "title" and "lessons".`);
+  }
+  if (raw.title !== undefined && (typeof raw.title !== 'string' || !raw.title.trim())) {
+    problems.push('"title" should be some text.');
+  }
+  if (!Array.isArray(raw.lessons)) {
+    problems.push('"lessons" is missing: list the lesson notebooks, in order.');
+    return problems;
+  }
+  const seen = new Map<string, number>();
+  raw.lessons.forEach((item, i) => {
+    // Numbered by place in the file: the panel numbers only lessons that open.
+    const at = `Entry ${i + 1} in "lessons"`;
+    const checkPath = (p: unknown) => {
+      if (typeof p !== 'string' || !cleanPath(p)) {
+        problems.push(`${at} has no notebook path.`);
+      } else if (!cleanPath(p).endsWith('.ipynb')) {
+        problems.push(`${at} ("${p.trim()}") is not a notebook: its path should end in .ipynb.`);
+      } else if (seen.has(cleanPath(p))) {
+        problems.push(
+          `${at} ("${p.trim()}") repeats entry ${seen.get(cleanPath(p))}: list each notebook once.`
+        );
+      } else {
+        seen.set(cleanPath(p), i + 1);
+      }
+    };
+    if (typeof item === 'string') {
+      checkPath(item);
+      return;
+    }
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      problems.push(`${at} should be a notebook path or { "path": ... }.`);
+      return;
+    }
+    const entry = item as Record<string, unknown>;
+    checkPath(entry.path);
+    const bad = unknown(Object.keys(entry), LESSON_KEYS);
+    if (bad.length) {
+      problems.push(`${at} has unknown field ${bad.join(', ')}: use "path", "title" and "minutes".`);
+    }
+    if (entry.title !== undefined && (typeof entry.title !== 'string' || !entry.title.trim())) {
+      problems.push(`${at}: "title" should be some text.`);
+    }
+    if (entry.minutes !== undefined && !(typeof entry.minutes === 'number' && entry.minutes > 0)) {
+      problems.push(`${at}: "minutes" should be a number above 0.`);
+    }
+  });
+  if (!raw.lessons.length) {
+    problems.push('"lessons" is empty: list the lesson notebooks, in order.');
+  }
+  return problems;
 }
 
 /** The learner's state in one lesson. */

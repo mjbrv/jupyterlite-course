@@ -7,7 +7,9 @@ settings; install it on its own to add it to any JupyterLab 4.
 Around the course:
 
 - **Course home** at the top of the launcher: a card to continue where you left off, and a card per
-  lesson with its progress. Lessons come from a `course.json` or from notebooks marked as lessons
+  lesson with its progress. Lessons come from a `course.json` (see
+  [Listing the lessons](https://github.com/mjbrv/koolgee#listing-the-lessons-coursejson) and
+  [its schema](https://github.com/mjbrv/koolgee/blob/main/docs/course.schema.json)) or from notebooks marked as lessons
 - **Lessons panel** in the left side bar, listing the course's lessons and how far you are in each
 - **Mark lesson complete** card at the end of every lesson: reaching the end shows how far you read,
   but a lesson counts as done only when you press the button (or right-click it in the Lessons panel →
@@ -52,7 +54,8 @@ In notebooks:
   Python, or Pyodide in JupyterLite): the kernel details JupyterLab writes on first connecting are not
   counted as an edit. Choosing another kernel later still is
 - **Run button beside every code cell**, left of the editor, with a plain status under it (`Running…`,
-  `Ran in 0.3 s`, `Error`, `Stopped`); while a cell runs, the same button stops it. A markdown cell being
+  `Ran in 0.3 s`, `Error`, `Stopped`, or `Skipped` for a cell Run all never reached because one above
+  it failed); while a cell runs, the same button stops it. A markdown cell being
   edited gets a **Render** button there instead, which goes away once the cell is rendered. The cell's
   narration button sits under these. The buttons show on the cell under the pointer and on the selected
   cell (and while the cell runs or is narrated), and stay at the top of the part of a tall cell that is in
