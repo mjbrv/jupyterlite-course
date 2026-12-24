@@ -208,16 +208,11 @@
   box-shadow: 0 2px 8px rgba(15, 18, 34, 0.1);
 }
 
-/* ---------- Menus, dialogs, launcher ---------- */
+/* ---------- Menus, launcher (pop-up windows are in popup.css) ---------- */
 :root[data-ck-theme] .lm-Menu {
   padding: 4px 0;
   border: 1px solid var(--jp-border-color2);
   border-radius: 8px;
-  box-shadow: var(--ck-pop-shadow);
-}
-
-:root[data-ck-theme] .jp-Dialog-content {
-  border-radius: 12px;
   box-shadow: var(--ck-pop-shadow);
 }
 

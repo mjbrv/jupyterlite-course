@@ -6,12 +6,13 @@
  * place are untouched.
  */
 import { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
-import { IToolbarWidgetRegistry, showErrorMessage } from '@jupyterlab/apputils';
+import { IToolbarWidgetRegistry } from '@jupyterlab/apputils';
 import { PathExt } from '@jupyterlab/coreutils';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import { Widget } from '@lumino/widgets';
 
 import { frontWidget } from './notebookchrome';
+import { errorPopup } from './popup';
 import {
   CHANNEL,
   deckPage,
@@ -368,7 +369,7 @@ export const slideMode: JupyterFrontEndPlugin<void> = {
       } catch (error) {
         if (mine === request) {
           void check(panel);
-          void showErrorMessage('Could not open the slides', error as Error);
+          void errorPopup('Could not open the slides', error);
         }
         return;
       }

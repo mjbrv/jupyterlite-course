@@ -227,7 +227,6 @@
 .kg-ex-form {
   display: flex;
   flex-direction: column;
-  width: min(560px, 80vw);
   font-family: var(--jp-ui-font-family);
 }
 

@@ -181,6 +181,11 @@ OPEN_FOLDER_BUTTON = (
 
 # True while a document in the window has unsaved changes (JupyterLab marks its tab).
 HAS_UNSAVED_JS = "!!document.querySelector('.jp-mod-dirty')"
+# Asks the page to show its own "close anyway?" pop-up (extension/src/index.ts, desktopApp).
+# True when it does; it then calls close_window() if the answer is yes.
+CONFIRM_CLOSE_JS = "!!(window.koolgeeConfirmClose && window.koolgeeConfirmClose())"
+# How long a page may take to answer that before the window asks by itself, in seconds.
+PAGE_ANSWER_TIMEOUT = 3
 # How often the window is asked about unsaved changes, in seconds.
 UNSAVED_POLL = 1.5
 
@@ -236,17 +241,7 @@ class DesktopApp:
     def choose_folder(self) -> None:
         import webview
 
-        # Calls from the page run in their own thread, so the page can be asked directly.
-        try:
-            unsaved = bool(self.window.evaluate_js(HAS_UNSAVED_JS))
-        except Exception:
-            unsaved = self._unsaved
-        if unsaved and not self.window.create_confirmation_dialog(
-            "Unsaved changes",
-            "Some files have unsaved changes, which opening another folder would lose. "
-            "Open another folder anyway?",
-        ):
-            return
+        # The page has already asked about unsaved changes.
         picked = self.window.create_file_dialog(
             webview.FileDialog.FOLDER, directory=str(self.folder)
         )
@@ -258,10 +253,14 @@ class DesktopApp:
         if self.server:
             webbrowser.open(self.server.url)
 
-    def show_about(self) -> None:
-        self.window.create_confirmation_dialog(
-            APP_NAME, f"{APP_NAME} {__version__}\nFolder: {self.folder}"
-        )
+    def about(self) -> dict:
+        """What the page's About pop-up shows."""
+        return {"version": __version__, "folder": str(self.folder)}
+
+    def close_window(self) -> None:
+        """Close without asking: the page has asked already."""
+        self._closing_confirmed = True
+        self.window.destroy()
 
     # -- closing ---------------------------------------------------------------------
     def watch_unsaved(self) -> None:
@@ -284,13 +283,30 @@ class DesktopApp:
             threading.Thread(target=self.confirm_close, daemon=True).start()
         return False
 
+    def page_asks_to_close(self) -> bool:
+        """Whether the page shows the question. Not when it is still loading, shows an error
+        or hangs, so the window can always be closed."""
+        answers = []
+
+        def ask():
+            try:
+                answers.append(bool(self.window.evaluate_js(CONFIRM_CLOSE_JS)))
+            except Exception:
+                pass
+
+        thread = threading.Thread(target=ask, daemon=True)
+        thread.start()
+        thread.join(PAGE_ANSWER_TIMEOUT)
+        return any(answers)
+
     def confirm_close(self) -> None:
         try:
+            if self.page_asks_to_close():
+                return
             if self.window.create_confirmation_dialog(
                 "Unsaved changes", "Some files have unsaved changes. Close koolGee anyway?"
             ):
-                self._closing_confirmed = True
-                self.window.destroy()
+                self.close_window()
         finally:
             self._asking = False
 
@@ -311,7 +327,9 @@ class DesktopApp:
             width=1360, height=880, min_size=(720, 480),
             text_select=True, zoomable=True, background_color="#faf7ff",
         )
-        self.window.expose(self.choose_folder, self.open_in_browser, self.show_about)
+        self.window.expose(
+            self.choose_folder, self.open_in_browser, self.about, self.close_window
+        )
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self._start_watching
         icon = Path(__file__).with_name("koolgee.ico")

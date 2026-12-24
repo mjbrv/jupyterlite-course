@@ -90,6 +90,8 @@ JupyterLab theme in Settings → Theme brings the stock look back.
   values in its light, dark, sepia and sage blocks.
 - `style/chrome.css` holds the frame (tabs, side bars, panels). It names JupyterLab's own
   classes, so look the app over after a JupyterLab upgrade.
+- `style/popup.css` holds the look of every pop-up window, JupyterLab's own dialogs included and under
+  any theme. To add a pop-up, use the functions in `src/popup.ts` rather than JupyterLab's `showDialog`.
 - Settings store the themes as `Course Kit Light`, `Course Kit Sepia`, `Course Kit Sage` and
   `Course Kit Dark`. The koolGee
   distribution makes them the default in `config/settings/overrides.json`.

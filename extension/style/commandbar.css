@@ -166,29 +166,10 @@
 }
 
 /* ---------- The search box ---------- */
-.kg-search-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10001;
-  display: flex;
-  justify-content: center;
-  padding-top: 12vh;
-  background: color-mix(in srgb, #0b0d17 28%, transparent);
-}
-
+/* Its backdrop and card are in popup.css. */
 .kg-search {
-  display: flex;
-  flex-direction: column;
-  width: min(600px, calc(100vw - 32px));
+  width: 600px;
   max-height: 62vh;
-  overflow: hidden;
-  border: 1px solid var(--jp-border-color1);
-  border-radius: 12px;
-  background: var(--jp-layout-color1);
-  box-shadow: 0 18px 50px rgba(15, 18, 34, 0.25), 0 3px 10px rgba(15, 18, 34, 0.12);
-  color: var(--jp-ui-font-color1);
-  font-family: var(--jp-ui-font-family);
-  font-size: var(--jp-ui-font-size1);
 }
 
 .kg-search-field {

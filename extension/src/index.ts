@@ -28,11 +28,9 @@ import {
 import {
   Clipboard,
   Dialog,
-  InputDialog,
   IThemeManager,
   IToolbarWidgetRegistry,
-  Notification,
-  showDialog
+  Notification
 } from '@jupyterlab/apputils';
 import { Cell, CodeCell, MarkdownCell } from '@jupyterlab/cells';
 import { PageConfig, PathExt } from '@jupyterlab/coreutils';
@@ -129,7 +127,7 @@ import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
 import { lessonEnd, renderLessonEnd } from './lessonend';
 import { CMD_SLIDES, slideMode } from './slidemode';
 import { askGee, CMD_ASK_GEE, CMD_GEE_FIX } from './gee';
-import { CMD_OPEN_FOLDER, DESKTOP_COMMANDS, desktopAction } from './desktopapp';
+import { aboutText, CMD_OPEN_FOLDER, DESKTOP_COMMANDS, DesktopAction, desktopAction } from './desktopapp';
 import { addPlainStatus, frontWidget, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
 import {
@@ -151,6 +149,7 @@ import {
   writeExercise
 } from './exercise';
 import { ExerciseForm } from './exerciseform';
+import { askTextPopup, confirmPopup, messagePopup, showPopup } from './popup';
 import { crumbs, MODE_KEY, readMode, showMenu, SIMPLE_HIDDEN_PANELS } from './mode';
 import { ISearchItem, splitPath } from './search';
 
@@ -1534,12 +1533,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
       const source = cell.model.sharedModel.getSource();
       if (source !== starter) {
-        const answer = await showDialog({
+        const sure = await confirmPopup({
           title: 'Start this exercise over?',
           body: 'Your code in this cell is replaced by the starting code, and the exercise is no longer marked solved.',
-          buttons: [Dialog.cancelButton(), Dialog.warnButton({ label: 'Start over' })]
+          accept: 'Start over',
+          danger: true
         });
-        if (!answer.button.accept || cell.isDisposed) {
+        if (!sure || cell.isDisposed) {
           return;
         }
       }
@@ -2075,14 +2075,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
         if (!cell) {
           return;
         }
-        const result = await InputDialog.getText({
+        const path = await askTextPopup({
           title: 'Attach audio to this cell',
           label: 'Audio file path (relative to this notebook, e.g. audio/intro.mp3) or a URL',
           text: activeMeta().audio ?? '',
           placeholder: 'audio/intro.mp3'
         });
-        if (result.button.accept && result.value?.trim()) {
-          const meta = { ...activeMeta(), audio: result.value.trim() };
+        if (path?.trim()) {
+          const meta = { ...activeMeta(), audio: path.trim() };
           cell.model.setMetadata(META_KEY, meta);
         }
       }
@@ -2097,15 +2097,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
           return;
         }
         const current = activeMeta().narration;
-        const result = await InputDialog.getText({
+        const text = await askTextPopup({
           title: 'Read-aloud narration',
           label: "Text to read aloud. Leave empty to read the cell's own text.",
           text: typeof current === 'string' ? current : ''
         });
-        if (result.button.accept) {
+        if (text !== null) {
           const meta: ICourseMeta = { ...activeMeta() };
           delete meta.audio;
-          meta.narration = result.value?.trim() ? result.value.trim() : true;
+          meta.narration = text.trim() || true;
           cell.model.setMetadata(META_KEY, meta);
         }
       }
@@ -2175,11 +2175,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
         }
         const current = exerciseOf(cell);
         const form = new ExerciseForm(current, cell.model.sharedModel.getSource());
-        const result = await showDialog({
+        const result = await showPopup({
           title: current ? 'Edit exercise' : 'Make this cell an exercise',
           body: form,
           buttons: [Dialog.cancelButton(), Dialog.okButton({ label: 'Save' })],
-          focusNodeSelector: 'textarea'
+          focusNodeSelector: 'textarea',
+          size: 'medium'
         });
         if (!result.button.accept || !result.value || cell.isDisposed) {
           return;
@@ -2834,12 +2835,53 @@ const desktopApp: JupyterFrontEndPlugin<void> = {
   description: "The koolGee desktop window's commands: open another folder, open in a web browser.",
   autoStart: true,
   activate: (app: JupyterFrontEnd) => {
+    const hasUnsaved = () => !!document.querySelector('.jp-mod-dirty');
+    const run = async (action: DesktopAction): Promise<void> => {
+      if (
+        action === 'choose_folder' &&
+        hasUnsaved() &&
+        !(await confirmPopup({
+          title: 'Unsaved changes',
+          body: 'Some files have unsaved changes, which opening another folder would lose.',
+          accept: 'Open another folder',
+          danger: true
+        }))
+      ) {
+        return;
+      }
+      const answer = await desktopAction(action)?.();
+      if (action === 'about') {
+        await messagePopup('About koolGee', aboutText(answer));
+      }
+    };
+    // The desktop window calls this when it is asked to close with unsaved
+    // work. True means the page asks; otherwise the window asks by itself.
+    let asking = false;
+    (window as { koolgeeConfirmClose?: () => boolean }).koolgeeConfirmClose = () => {
+      const close = desktopAction('close_window');
+      if (!close) {
+        return false;
+      }
+      if (!asking) {
+        asking = true;
+        void confirmPopup({
+          title: 'Unsaved changes',
+          body: 'Some files have unsaved changes, which closing koolGee would lose.',
+          accept: 'Close anyway',
+          danger: true,
+          urgent: true
+        })
+          .then(sure => (sure ? close() : undefined))
+          .finally(() => (asking = false));
+      }
+      return true;
+    };
     for (const { id, action, label, caption } of DESKTOP_COMMANDS) {
       app.commands.addCommand(id, {
         label,
         caption,
         isVisible: () => !!desktopAction(action),
-        execute: () => desktopAction(action)?.()
+        execute: () => run(action)
       });
     }
     void app.restored.then(() => {
