@@ -1,0 +1,32 @@
+# For trying Ask Gee on your own computer with no AI key: a stand-in "mock" AI
+# that answers from simple rules. Run with:
+#   $env:GEE_CONFIG = "gee.config.dev.toml"; uvicorn koolgee_service.app:app --port 8787
+
+[service]
+default_plan = "free"
+default_model = "mock"
+signups_per_ip_per_day = 0
+database_url = "sqlite:///gee-dev.db"
+
+[plans.free]
+label = "Free"
+weekly_usd = 0.05
+monthly_usd = 0.15
+models = ["mock"]
+
+[plans.plus]
+label = "Plus"
+weekly_usd = 5.00
+monthly_usd = 15.00
+models = ["mock"]
+
+[providers.mock]
+kind = "mock"
+
+# Priced high on purpose, so the allowance meter moves and the limit can be reached.
+[models.mock]
+label = "Mock Gee (no AI)"
+provider = "mock"
+id = "mock-1"
+input_usd = 3.00
+output_usd = 15.00

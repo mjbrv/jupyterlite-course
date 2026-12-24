@@ -9,10 +9,14 @@
       { "name": "course-more", "rank": 43 },
       { "name": "course-slides", "rank": 44 },
       { "name": "course-kernel-pill", "rank": 1001 }
-    ]
+    ],
+    "Cell": [{ "name": "ask-gee", "command": "course-kit:gee-ask-cell", "rank": 1 }]
   },
   "jupyter.lab.menus": {
     "context": [
+      { "command": "course-kit:gee-ask-cell", "selector": ".jp-Notebook .jp-Cell", "rank": 0.1 },
+      { "command": "course-kit:gee-explain-cell", "selector": ".jp-Notebook .jp-Cell", "rank": 0.2 },
+      { "command": "course-kit:gee-fix-error", "selector": ".jp-Notebook .jp-CodeCell", "rank": 0.3 },
       { "command": "course-kit:attach-audio", "selector": ".jp-Cell", "rank": 20 },
       { "command": "course-kit:set-narration", "selector": ".jp-Cell", "rank": 21 },
       { "command": "course-kit:remove-audio", "selector": ".jp-Cell", "rank": 22 },

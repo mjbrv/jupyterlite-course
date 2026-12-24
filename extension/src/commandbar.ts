@@ -4,6 +4,7 @@
  * decides what goes in the menu, what the search finds and what each pick does.
  */
 import { ICrumbs } from './mode';
+import { ICON_GEE } from './geepanel';
 import { GROUPS, ISearchHit, ISearchItem, MatchRanges, search } from './search';
 
 const svg = (body: string, size = 16): string =>
@@ -44,6 +45,8 @@ export interface ICommandBarActions {
   home(): void;
   /** Open the search box. */
   search(): void;
+  /** Open Ask Gee, the AI helper. */
+  askGee(): void;
 }
 
 /** Fills `host` with the bar; returns a function that redraws the breadcrumb. */
@@ -73,13 +76,23 @@ export function buildCommandBar(
   find.setAttribute('aria-label', 'Search lessons, files and commands');
   find.addEventListener('click', () => actions.search());
 
-  // A place for the learner's picture once there are accounts.
-  const account = el('div', 'kg-cb-account');
-  account.innerHTML = ICON_PERSON;
-  account.title = 'Accounts are coming soon';
-  account.setAttribute('aria-hidden', 'true');
+  // Shows only where Ask Gee is set up (style/gee.css, keyed to data-kg-gee on the body).
+  const gee = el('button', 'kg-cb-gee');
+  gee.type = 'button';
+  gee.innerHTML = ICON_GEE;
+  gee.append(el('span', 'kg-cb-gee-text', 'Ask Gee'));
+  gee.title = 'Ask Gee, the AI helper';
+  gee.addEventListener('click', () => actions.askGee());
 
-  host.append(menu, nav, find, account);
+  // The learner's account is their Ask Gee account.
+  const account = el('button', 'kg-cb-account');
+  account.type = 'button';
+  account.innerHTML = ICON_PERSON;
+  account.title = 'Your Ask Gee account';
+  account.setAttribute('aria-label', 'Your Ask Gee account');
+  account.addEventListener('click', () => actions.askGee());
+
+  host.append(menu, nav, find, gee, account);
 
   return (c: ICrumbs) => {
     nav.replaceChildren();

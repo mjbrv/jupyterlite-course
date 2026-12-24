@@ -44,6 +44,7 @@
     "@jupyterlab/coreutils": "^6.0.0",
     "@jupyterlab/filebrowser": "^4.0.0",
     "@jupyterlab/notebook": "^4.0.0",
+    "@jupyterlab/rendermime": "^4.0.0",
     "@jupyterlab/settingregistry": "^4.0.0",
     "@jupyterlab/statusbar": "^4.0.0",
     "@jupyterlab/ui-components": "^4.0.0",
