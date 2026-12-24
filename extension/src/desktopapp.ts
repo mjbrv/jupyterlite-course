@@ -5,7 +5,7 @@
  * after the page loads, so look for them on each use. In a web browser there
  * are none, and the commands stay hidden.
  */
-export type DesktopAction = 'choose_folder' | 'open_in_browser' | 'show_about';
+export type DesktopAction = 'choose_folder' | 'open_in_browser' | 'about' | 'close_window';
 
 type DesktopApi = Partial<Record<DesktopAction, () => Promise<unknown>>>;
 
@@ -17,6 +17,12 @@ export function desktopAction(
   const api = (host as { pywebview?: { api?: DesktopApi } }).pywebview?.api;
   const action = api?.[name];
   return typeof action === 'function' ? () => action() : undefined;
+}
+
+/** What the About pop-up says, from the desktop window's `about` answer. */
+export function aboutText(answer: unknown): string {
+  const { version, folder } = (answer ?? {}) as { version?: string; folder?: string };
+  return `Version ${version ?? 'unknown'}\nFolder: ${folder ?? 'unknown'}`;
 }
 
 /** The commands, in menu order. */
@@ -40,7 +46,7 @@ export const DESKTOP_COMMANDS: ReadonlyArray<{
   },
   {
     id: 'course-kit:desktop-about',
-    action: 'show_about',
+    action: 'about',
     label: 'About koolGee',
     caption: 'The koolGee version and the open folder'
   }

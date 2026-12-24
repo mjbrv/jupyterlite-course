@@ -124,8 +124,45 @@ def test_the_window_falls_back_to_the_browser_when_it_cannot_open(tmp_path, monk
     app = desktop.DesktopApp(tmp_path)
     assert app.run() is False
     # The names extension/src/desktopapp.ts calls.
-    assert exposed == ["choose_folder", "open_in_browser", "show_about"]
+    assert exposed == ["choose_folder", "open_in_browser", "about", "close_window"]
     assert "no WebView2" in (desktop.data_dir() / "logs" / "desktop.log").read_text()
+
+
+class ClosingWindow:
+    def __init__(self, page_answer):
+        self.page_answer = page_answer
+        self.asked = 0
+        self.destroyed = False
+
+    def evaluate_js(self, script):
+        return self.page_answer()
+
+    def create_confirmation_dialog(self, title, text):
+        self.asked += 1
+        return True
+
+    def destroy(self):
+        self.destroyed = True
+
+
+def test_the_page_asks_before_closing_with_unsaved_work(tmp_path):
+    app = desktop.DesktopApp(tmp_path)
+    app.window = ClosingWindow(lambda: True)
+    app.confirm_close()
+    assert (app.window.asked, app.window.destroyed) == (0, False)
+    app.close_window()
+    assert app.window.destroyed and app.on_closing() is True
+
+
+def test_the_window_asks_itself_when_the_page_does_not_answer(tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setattr(desktop, "PAGE_ANSWER_TIMEOUT", 0.05)
+    for page_answer in (lambda: False, lambda: 1 / 0, lambda: time.sleep(0.5)):
+        app = desktop.DesktopApp(tmp_path)
+        app.window = ClosingWindow(page_answer)
+        app.confirm_close()
+        assert (app.window.asked, app.window.destroyed) == (1, True)
 
 
 class Hooks:

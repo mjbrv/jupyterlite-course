@@ -5,6 +5,7 @@
  */
 import { ICrumbs } from './mode';
 import { ICON_GEE } from './geepanel';
+import { PopupFrame } from './popup';
 import { GROUPS, ISearchHit, ISearchItem, MatchRanges, search } from './search';
 
 const svg = (body: string, size = 16): string =>
@@ -140,10 +141,6 @@ export class SearchBox {
     private readonly items: () => ISearchItem[],
     private readonly pick: (hit: ISearchItem) => void
   ) {
-    this.backdrop = el('div', 'kg-search-backdrop');
-    this.box = el('div', 'kg-search');
-    this.box.setAttribute('role', 'dialog');
-    this.box.setAttribute('aria-label', 'Search');
     const field = el('div', 'kg-search-field');
     field.innerHTML = ICON_SEARCH;
     this.input = el('input', 'kg-search-input');
@@ -157,23 +154,17 @@ export class SearchBox {
     this.list = el('div', 'kg-search-results');
     this.list.id = 'kg-search-results';
     this.list.setAttribute('role', 'listbox');
-    this.box.append(field, this.list);
-    this.backdrop.append(this.box);
+    this.frame.card.append(field, this.list);
 
     this.input.addEventListener('input', () => {
       this.active = 0;
       this.render();
     });
     this.input.addEventListener('keydown', ev => this.onKey(ev));
-    this.backdrop.addEventListener('mousedown', ev => {
-      if (ev.target === this.backdrop) {
-        this.close();
-      }
-    });
   }
 
   get isOpen(): boolean {
-    return this.backdrop.isConnected;
+    return this.frame.isOpen;
   }
 
   open(): void {
@@ -181,21 +172,16 @@ export class SearchBox {
       this.input.select();
       return;
     }
-    this.restoreFocus = document.activeElement as HTMLElement | null;
     this.input.value = '';
     this.active = 0;
-    document.body.append(this.backdrop);
-    this.render();
-    this.input.focus();
+    this.frame.open(this.input);
+    if (this.isOpen) {
+      this.render();
+    }
   }
 
   close(): void {
-    if (!this.isOpen) {
-      return;
-    }
-    this.backdrop.remove();
-    this.restoreFocus?.focus?.();
-    this.restoreFocus = null;
+    this.frame.close();
   }
 
   /**
@@ -222,16 +208,12 @@ export class SearchBox {
       if (hit) {
         this.choose(hit);
       }
-    } else if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.close();
     }
   }
 
   private choose(hit: ISearchItem): void {
-    this.restoreFocus = null;
-    this.close();
+    // What was picked takes the focus.
+    this.frame.close(false);
     this.pick(hit);
   }
 
@@ -299,11 +281,9 @@ export class SearchBox {
     });
   }
 
-  private readonly backdrop: HTMLDivElement;
-  private readonly box: HTMLDivElement;
+  private readonly frame = new PopupFrame('Search', 'kg-search');
   private readonly input: HTMLInputElement;
   private readonly list: HTMLDivElement;
   private hits: ISearchHit[] = [];
   private active = 0;
-  private restoreFocus: HTMLElement | null = null;
 }

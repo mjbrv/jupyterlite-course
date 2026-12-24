@@ -1,0 +1,172 @@
+/* ==========================================================================
+   Pop-up windows — one look for all of them
+
+   To change how every pop-up looks, change the variables below. They cover the
+   pop-ups made by src/popup.ts, JupyterLab's own dialogs (.jp-Dialog) and its
+   command palette. All colours come from the theme.
+   ========================================================================== */
+
+body {
+  --kg-popup-radius: 12px;
+  --kg-popup-space: 20px;
+  --kg-popup-background: var(--jp-layout-color1);
+  --kg-popup-border: 1px solid var(--jp-border-color1);
+  --kg-popup-shadow: 0 18px 50px rgba(15, 18, 34, 0.25),
+    0 3px 10px rgba(15, 18, 34, 0.12);
+  --kg-popup-backdrop: color-mix(in srgb, #0b0d17 28%, transparent);
+}
+
+body[data-jp-theme-light='false'] {
+  --kg-popup-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.4);
+  --kg-popup-backdrop: color-mix(in srgb, #05060c 60%, transparent);
+}
+
+/* ---------- Backdrop and card ---------- */
+.kg-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  /* The same as JupyterLab's dialogs, so whichever opens last is on top. */
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.kg-popup-backdrop,
+.jp-Dialog.jp-ThemedContainer {
+  background: var(--kg-popup-backdrop);
+}
+
+.kg-popup-card,
+.jp-Dialog .jp-Dialog-content,
+.jp-ModalCommandPalette.jp-ThemedContainer {
+  box-sizing: border-box;
+  border: var(--kg-popup-border);
+  border-radius: var(--kg-popup-radius);
+  background: var(--kg-popup-background);
+  box-shadow: var(--kg-popup-shadow);
+  color: var(--jp-ui-font-color1);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.kg-popup-card {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+}
+
+.kg-popup-card:focus {
+  outline: none;
+}
+
+.jp-ModalCommandPalette.jp-ThemedContainer {
+  padding: 6px;
+  overflow: hidden;
+}
+
+/* ---------- Title, content, buttons ---------- */
+.jp-Dialog .jp-Dialog-content {
+  min-height: 0;
+  max-width: min(1000px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 48px));
+  padding: 0;
+}
+
+/* JupyterLab's own limit for dialogs that hold only text. */
+.jp-Dialog .jp-Dialog-content.jp-Dialog-content-small {
+  max-width: min(500px, calc(100vw - 32px));
+}
+
+.jp-Dialog .jp-Dialog-header {
+  align-items: center;
+  gap: 12px;
+  padding: 16px var(--kg-popup-space) 10px;
+  color: var(--jp-ui-font-color0);
+  font-size: var(--jp-ui-font-size2);
+  font-weight: 600;
+}
+
+.jp-Dialog .jp-Dialog-close-button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.jp-Dialog .jp-Dialog-body {
+  padding: 2px var(--kg-popup-space) 18px;
+  background: transparent;
+  line-height: 1.5;
+}
+
+.jp-Dialog .jp-Dialog-footer {
+  margin: 0;
+  padding: 12px var(--kg-popup-space);
+  border-top: 1px solid var(--jp-border-color2);
+}
+
+.jp-Dialog .jp-Dialog-button.jp-mod-styled {
+  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.jp-Dialog .jp-Dialog-button.jp-mod-styled:not(:last-child) {
+  margin-right: 8px;
+}
+
+.jp-Dialog .jp-Dialog-button.jp-mod-styled:focus {
+  outline-offset: 2px;
+}
+
+/* The way out is quiet, so the button that does something stands out. */
+.jp-Dialog .jp-Dialog-button.jp-mod-styled.jp-mod-reject:not(.jp-mod-warn) {
+  border: 1px solid var(--jp-border-color1);
+  background: transparent;
+  color: var(--jp-ui-font-color1);
+  line-height: 30px;
+}
+
+.jp-Dialog .jp-Dialog-button.jp-mod-styled.jp-mod-reject:not(.jp-mod-warn):hover {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 8%, transparent);
+}
+
+/* ---------- Sizes (showPopup's `size`) ---------- */
+.jp-Dialog.kg-popup .jp-Dialog-content {
+  width: 420px;
+  resize: none;
+  max-width: calc(100vw - 32px);
+}
+
+.jp-Dialog.kg-popup-medium .jp-Dialog-content {
+  width: 600px;
+}
+
+.jp-Dialog.kg-popup-large .jp-Dialog-content {
+  width: 840px;
+}
+
+/* ---------- Content ---------- */
+.kg-popup span.jp-Dialog-body {
+  white-space: pre-line;
+}
+
+.kg-popup-field {
+  display: block;
+}
+
+.kg-popup-field input.jp-mod-styled {
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin-top: 8px;
+}
+
+.kg-popup textarea:focus {
+  outline: none;
+  border-color: var(--jp-brand-color1);
+  box-shadow: 0 0 0 1px var(--jp-brand-color1);
+}
