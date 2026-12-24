@@ -69,6 +69,9 @@ test('the search box, a form and a JupyterLab dialog share one look', async ({ p
   await run(page, 'docmanager:rename');
   await expect(page.locator(CARD)).toBeVisible();
   expect(await look(page, CARD)).toEqual(form);
+  // Search does not open over a dialog, which would keep the keyboard.
+  await run(page, 'course-kit:search');
+  await expect(page.locator('.kg-popup-card')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator(CARD)).toHaveCount(0);
 
@@ -85,6 +88,44 @@ test('the search box, a form and a JupyterLab dialog share one look', async ({ p
   await expect(search).toBeVisible();
   await page.mouse.click(5, 400);
   await expect(search).toHaveCount(0);
+  // The keys still work after a click on plain text inside.
+  await page.keyboard.press('Control+k');
+  await search.locator('.kg-search-group').first().click();
+  await page.keyboard.press('Tab');
+  await expect(search.locator('input')).toBeFocused();
+  await search.locator('.kg-search-group').first().click();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+});
+
+test("JupyterLab's text dialogs stay narrow; the same error shows once", async ({ page }) => {
+  await page.route('**/api/contents/deck.slides.html*', route =>
+    new URL(route.request().url()).searchParams.get('content') === '1'
+      ? route.fulfill({ status: 500, json: { message: 'Broken slides. '.repeat(40) } })
+      : route.continue()
+  );
+  await open(page, '/lab/tree/deck.ipynb');
+  await expect(page.locator('[data-jp-item-name="course-slides"]')).toBeVisible();
+  await run(page, 'course-kit:toggle-slides');
+  const popup = page.locator('.jp-Dialog');
+  await expect(popup).toContainText('Could not open the slides');
+  await run(page, 'course-kit:toggle-slides');
+  await page.waitForTimeout(500);
+  await popup.locator('.jp-Dialog-footer button').click();
+  // A second one would come up as the first goes.
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+
+  await openCell(page);
+  await page.evaluate(() => {
+    const node = document.createElement('div');
+    node.innerHTML =
+      '<dialog class="jp-Dialog jp-ThemedContainer"><div class="jp-Dialog-content jp-Dialog-content-small">' +
+      'long text '.repeat(100) + '</div></dialog>';
+    document.body.append(node);
+  });
+  const width = await page.locator('.jp-Dialog-content-small').evaluate(n => n.getBoundingClientRect().width);
+  expect(width).toBeLessThanOrEqual(500);
 });
 
 test('starting an exercise over asks first', async ({ page }) => {
@@ -130,7 +171,7 @@ test("the desktop window's questions are pop-ups in the page", async ({ page }) 
   });
   await openCell(page);
   const calls = () => page.evaluate(() => (window as any).calls);
-  const askToClose = () => page.evaluate(() => (window as any).koolgeeConfirmClose());
+  const askToClose = () => page.evaluate(() => (window as any).koolgeeConfirmClose(Date.now() + 3000));
   const popup = page.locator('.kg-popup');
 
   await run(page, 'course-kit:desktop-about');
@@ -143,6 +184,10 @@ test("the desktop window's questions are pop-ups in the page", async ({ page }) 
   await expect(page.locator('.jp-mod-dirty').first()).toBeAttached();
   await run(page, 'course-kit:desktop-open-folder');
   await expect(popup).toContainText('Unsaved changes');
+
+  // A page that answers too late leaves the question to the window.
+  expect(await page.evaluate(() => (window as any).koolgeeConfirmClose(Date.now() - 1))).toBe(false);
+  await expect(popup).toHaveCount(1);
 
   // Closing the window shows over a pop-up that is already open, and only once.
   expect(await askToClose()).toBe(true);

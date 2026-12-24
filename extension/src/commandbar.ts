@@ -175,7 +175,9 @@ export class SearchBox {
     this.input.value = '';
     this.active = 0;
     this.frame.open(this.input);
-    this.render();
+    if (this.isOpen) {
+      this.render();
+    }
   }
 
   close(): void {

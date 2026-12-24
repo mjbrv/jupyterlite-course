@@ -182,8 +182,9 @@ OPEN_FOLDER_BUTTON = (
 # True while a document in the window has unsaved changes (JupyterLab marks its tab).
 HAS_UNSAVED_JS = "!!document.querySelector('.jp-mod-dirty')"
 # Asks the page to show its own "close anyway?" pop-up (extension/src/index.ts, desktopApp).
-# True when it does; it then calls close_window() if the answer is yes.
-CONFIRM_CLOSE_JS = "!!(window.koolgeeConfirmClose && window.koolgeeConfirmClose())"
+# True when it does; it then calls close_window() if the answer is yes. A page that gets to
+# this only after the deadline (ms since 1970) says no, as the window has asked by then.
+CONFIRM_CLOSE_JS = "!!(window.koolgeeConfirmClose && window.koolgeeConfirmClose(%d))"
 # How long a page may take to answer that before the window asks by itself, in seconds.
 PAGE_ANSWER_TIMEOUT = 3
 # How often the window is asked about unsaved changes, in seconds.
@@ -287,10 +288,11 @@ class DesktopApp:
         """Whether the page shows the question. Not when it is still loading, shows an error
         or hangs, so the window can always be closed."""
         answers = []
+        deadline = (time.time() + PAGE_ANSWER_TIMEOUT) * 1000
 
         def ask():
             try:
-                answers.append(bool(self.window.evaluate_js(CONFIRM_CLOSE_JS)))
+                answers.append(bool(self.window.evaluate_js(CONFIRM_CLOSE_JS % deadline)))
             except Exception:
                 pass
 

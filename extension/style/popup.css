@@ -58,6 +58,10 @@ body[data-jp-theme-light='false'] {
   overflow: hidden;
 }
 
+.kg-popup-card:focus {
+  outline: none;
+}
+
 .jp-ModalCommandPalette.jp-ThemedContainer {
   padding: 6px;
   overflow: hidden;
@@ -66,10 +70,14 @@ body[data-jp-theme-light='false'] {
 /* ---------- Title, content, buttons ---------- */
 .jp-Dialog .jp-Dialog-content {
   min-height: 0;
-  resize: none;
   max-width: min(1000px, calc(100vw - 32px));
   max-height: min(720px, calc(100vh - 48px));
   padding: 0;
+}
+
+/* JupyterLab's own limit for dialogs that hold only text. */
+.jp-Dialog .jp-Dialog-content.jp-Dialog-content-small {
+  max-width: min(500px, calc(100vw - 32px));
 }
 
 .jp-Dialog .jp-Dialog-header {
@@ -129,6 +137,7 @@ body[data-jp-theme-light='false'] {
 /* ---------- Sizes (showPopup's `size`) ---------- */
 .jp-Dialog.kg-popup .jp-Dialog-content {
   width: 420px;
+  resize: none;
   max-width: calc(100vw - 32px);
 }
 

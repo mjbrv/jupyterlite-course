@@ -67,10 +67,20 @@ export async function messagePopup(title: string, body: string): Promise<void> {
   await showPopup({ title, body, buttons: [Dialog.cancelButton({ label: 'Close' })] });
 }
 
-/** Say that something went wrong. */
+/** The errors on screen or waiting their turn, by title and text. */
+const openErrors = new Map<string, Promise<void>>();
+
+/** Say that something went wrong; an error already open is not shown twice. */
 export function errorPopup(title: string, error: unknown): Promise<void> {
   console.warn(title, error);
-  return messagePopup(title, error instanceof Error ? error.message : String(error));
+  const body = error instanceof Error ? error.message : String(error);
+  const key = JSON.stringify([title, body]);
+  let shown = openErrors.get(key);
+  if (!shown) {
+    shown = messagePopup(title, body).finally(() => openErrors.delete(key));
+    openErrors.set(key, shown);
+  }
+  return shown;
 }
 
 export interface IAskTextOptions {
@@ -132,6 +142,8 @@ export class PopupFrame {
     this.card.setAttribute('role', 'dialog');
     this.card.setAttribute('aria-modal', 'true');
     this.card.setAttribute('aria-label', label);
+    // A click on plain text in the card keeps the focus, and so the keys, in it.
+    this.card.tabIndex = -1;
     this.backdrop.append(this.card);
     this.backdrop.addEventListener('mousedown', ev => {
       if (ev.target === this.backdrop) {
@@ -153,8 +165,12 @@ export class PopupFrame {
     return this.backdrop.isConnected;
   }
 
+  /** Does nothing while a dialog is open: that one keeps the focus. */
   open(focus: HTMLElement): void {
     if (!this.isOpen) {
+      if (document.querySelector('.jp-Dialog')) {
+        return;
+      }
       this.restoreFocus = document.activeElement as HTMLElement | null;
       document.body.append(this.backdrop);
     }
@@ -176,8 +192,10 @@ export class PopupFrame {
   /** Tab goes round inside the card. */
   private keepFocus(ev: KeyboardEvent): void {
     const nodes = Array.from(this.card.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const [from, to] = ev.shiftKey ? [nodes[0], nodes[nodes.length - 1]] : [nodes[nodes.length - 1], nodes[0]];
-    if (to && document.activeElement === from) {
+    const last = nodes[nodes.length - 1];
+    const [from, to] = ev.shiftKey ? [nodes[0], last] : [last, nodes[0]];
+    const at = document.activeElement;
+    if (to && (at === from || at === this.card)) {
       ev.preventDefault();
       to.focus();
     }

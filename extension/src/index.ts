@@ -2855,11 +2855,14 @@ const desktopApp: JupyterFrontEndPlugin<void> = {
       }
     };
     // The desktop window calls this when it is asked to close with unsaved
-    // work. True means the page asks; otherwise the window asks by itself.
+    // work. True means the page asks; otherwise the window asks by itself, as it
+    // has done by `deadline` (ms since 1970) if this page was too busy to answer.
     let asking = false;
-    (window as { koolgeeConfirmClose?: () => boolean }).koolgeeConfirmClose = () => {
+    (
+      window as { koolgeeConfirmClose?: (deadline: number) => boolean }
+    ).koolgeeConfirmClose = deadline => {
       const close = desktopAction('close_window');
-      if (!close) {
+      if (!close || Date.now() > deadline) {
         return false;
       }
       if (!asking) {
