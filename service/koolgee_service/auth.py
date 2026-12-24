@@ -59,10 +59,14 @@ def _token_hash(token: str) -> str:
 class Throttle:
     """At most `limit` tries per `window` seconds for one key; kept in memory."""
 
+    # Past this many keys, the ones whose tries have all aged out are dropped.
+    SWEEP_AT = 2000
+
     def __init__(self, limit: int, window: float):
         self.limit = limit
         self.window = window
         self._hits: dict[str, list[float]] = {}
+        self._sweep_at = self.SWEEP_AT
 
     def _recent(self, key: str) -> list[float]:
         cutoff = time.monotonic() - self.window
@@ -78,6 +82,11 @@ class Throttle:
 
     def hit(self, key: str) -> None:
         self._hits.setdefault(key, []).append(time.monotonic())
+        if len(self._hits) >= self._sweep_at:
+            for old in list(self._hits):
+                self._recent(old)
+            # Still crowded with live keys: wait until it has grown again before the next sweep.
+            self._sweep_at = max(self.SWEEP_AT, 2 * len(self._hits))
 
     def clear(self, key: str) -> None:
         self._hits.pop(key, None)
@@ -87,7 +96,14 @@ class Accounts:
     def __init__(self, engine: Engine, settings: Settings):
         self.engine = engine
         self.settings = settings
-        self.login_throttle = Throttle(limit=8, window=15 * 60)
+        # Wrong passwords are counted three ways. A caller hammering one account is stopped
+        # without locking its owner out (they come from another address); one address trying
+        # many accounts is stopped; and many addresses on one account are slowed down.
+        self.pair_throttle = Throttle(limit=8, window=15 * 60)
+        self.ip_throttle = Throttle(limit=30, window=15 * 60)
+        self.email_throttle = Throttle(limit=50, window=15 * 60)
+        # Checked against when there is no such account, so both cases take as long.
+        self._no_account = hash_password(secrets.token_urlsafe(16))
 
     # ---- sign up -------------------------------------------------------
 
@@ -134,18 +150,26 @@ class Accounts:
 
     # ---- sign in -------------------------------------------------------
 
-    def login(self, email: str, password: str) -> dict:
-        email = email.strip().lower()
-        if self.login_throttle.blocked(email):
+    def login(self, email: str, password: str, ip: str = "") -> dict:
+        # The stored column holds 254 characters; a longer "email" is no account's.
+        email = email.strip().lower()[:254]
+        pair = f"{ip}|{email}"
+        if (
+            self.pair_throttle.blocked(pair)
+            or (ip and self.ip_throttle.blocked(ip))
+            or self.email_throttle.blocked(email)
+        ):
             raise AuthError("too_many_tries", "Too many tries. Wait a few minutes and try again.", 429)
         with self.engine.connect() as db:
             row = db.execute(select(users).where(users.c.email == email)).mappings().first()
-        # Hash even when there is no such user, so both cases take as long.
-        stored = row["password_hash"] if row else hash_password("not-a-real-password")
+        stored = row["password_hash"] if row else self._no_account
         if not check_password(password, stored) or not row:
-            self.login_throttle.hit(email)
+            self.pair_throttle.hit(pair)
+            self.email_throttle.hit(email)
+            if ip:
+                self.ip_throttle.hit(ip)
             raise AuthError("bad_login", "That email and password do not match.", 401)
-        self.login_throttle.clear(email)
+        self.pair_throttle.clear(pair)
         return dict(row)
 
     def new_token(self, user_id: int) -> str:

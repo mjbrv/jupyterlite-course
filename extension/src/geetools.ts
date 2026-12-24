@@ -74,6 +74,8 @@ const MAX_SEARCH_FILES = 150;
 const MAX_SEARCH_DEPTH = 3;
 const MAX_SEARCH_BYTES = 400_000;
 const MAX_HITS = 40;
+/** How long list_variables waits for the kernel before saying it is busy. */
+const VARIABLES_WAIT_MS = 8000;
 
 interface INotebookFile {
   cells?: Array<{ cell_type?: string; source?: string | string[]; id?: string }>;
@@ -185,10 +187,25 @@ async function listVariables(panel: NotebookPanel): Promise<IToolAnswer> {
   if (!kernel) {
     return { content: 'No kernel is running, so there are no variables yet.' };
   }
-  const reply = await kernel.requestExecute(
+  // A kernel in the middle of a long cell answers only when that cell is done.
+  const BUSY = 'The kernel is busy running a cell, so the variables cannot be read yet. Try again when it has finished.';
+  if (kernel.status === 'busy') {
+    return fail(BUSY);
+  }
+  const future = kernel.requestExecute(
     { code: '', silent: true, store_history: false, user_expressions: { v: VARIABLES_EXPRESSION } },
     false
-  ).done;
+  );
+  let timer = 0;
+  const reply = await Promise.race([
+    future.done,
+    new Promise<null>(resolve => (timer = window.setTimeout(() => resolve(null), VARIABLES_WAIT_MS)))
+  ]);
+  window.clearTimeout(timer);
+  if (!reply) {
+    future.dispose();
+    return fail(BUSY);
+  }
   const content = reply.content as { user_expressions?: Record<string, any> };
   const value = content.user_expressions?.v;
   if (value?.status !== 'ok') {

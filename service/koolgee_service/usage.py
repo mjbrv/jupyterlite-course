@@ -27,6 +27,11 @@ class Tokens:
     cache_write: int = 0
 
 
+def estimate_tokens(chars: int) -> int:
+    """Roughly how many tokens `chars` characters are, for a call the provider has not counted yet."""
+    return -(-max(0, chars) // 4)
+
+
 def week_start(at: datetime) -> datetime:
     day = at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     return day - timedelta(days=day.weekday())

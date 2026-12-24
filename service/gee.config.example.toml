@@ -7,6 +7,9 @@
 open_signup = true                # false: only `admin add-user` creates accounts
 signup_code = ""                  # when set, signing up needs this code (share it with your learners)
 signups_per_ip_per_day = 5        # slows down people making many free accounts; 0 = no limit
+proxies_in_front = 0              # reverse proxies (nginx, a host's load balancer) in front of this
+                                  # service: 1 for the usual single proxy. Needed for the line above
+                                  # and the sign-in throttle to see each caller's own address.
 default_plan = "free"             # the plan a new account starts on
 default_model = "claude-haiku"    # picked first in the app when the plan has it
 upgrade_url = ""                  # where "Get more" in the app leads, e.g. https://koolgee.com/plans
@@ -67,6 +70,8 @@ max_tokens_param = "max_tokens"
 #   https://developers.openai.com/api/docs/pricing
 #   https://ai.google.dev/gemini-api/docs/pricing
 # cache_read_usd defaults to a tenth of input_usd, cache_write_usd to 1.25 x.
+# A model that costs more for long prompts can say so with long_prompt_tokens,
+# long_input_usd and long_output_usd (see claude-haiku).
 
 [models.claude-opus]
 label = "Claude Opus 5.6"
@@ -94,6 +99,11 @@ provider = "anthropic"
 id = "claude-haiku-5-5"
 input_usd = 0.10
 output_usd = 0.50
+# Haiku 5.5 costs more when the prompt is over 100,000 tokens: the whole call is then
+# priced at these rates (cache prices go up in step).
+long_prompt_tokens = 100000
+long_input_usd = 0.50
+long_output_usd = 2.50
 effort = "medium"
 
 # The OpenAI and Gemini model names and prices below were read from search

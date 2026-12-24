@@ -54,6 +54,11 @@ class ModelCfg:
     output_usd: float
     cache_read_usd: float
     cache_write_usd: float
+    # Some models cost more once the prompt (all input tokens) passes a size: above
+    # `long_prompt_tokens` the whole call is priced at the `long_` rates. 0 = one price.
+    long_prompt_tokens: int = 0
+    long_input_usd: float = 0.0
+    long_output_usd: float = 0.0
     # Anthropic only: how hard the model thinks ("low" … "max"); empty leaves the default.
     effort: str = ""
     # Anthropic only: let the API hand a declined request to another model.
@@ -61,12 +66,17 @@ class ModelCfg:
 
     def cost_micros(self, input: int, output: int, cache_read: int = 0, cache_write: int = 0) -> int:
         """The price of one call in millionths of a dollar, rounded up."""
+        input_usd, output_usd, cached = self.input_usd, self.output_usd, 1.0
+        if 0 < self.long_prompt_tokens < input + cache_read + cache_write:
+            # Cache prices go up in step with the input price.
+            cached = self.long_input_usd / self.input_usd if self.input_usd else 1.0
+            input_usd, output_usd = self.long_input_usd, self.long_output_usd
         # Tokens times dollars-per-million-tokens is already millionths of a dollar.
         exact = (
-            input * self.input_usd
-            + output * self.output_usd
-            + cache_read * self.cache_read_usd
-            + cache_write * self.cache_write_usd
+            input * input_usd
+            + output * output_usd
+            + cache_read * self.cache_read_usd * cached
+            + cache_write * self.cache_write_usd * cached
         )
         whole = int(exact)
         return whole + (1 if exact > whole else 0)
@@ -77,6 +87,9 @@ class Settings:
     open_signup: bool = True
     signup_code: str = ""
     signups_per_ip_per_day: int = 5
+    # Reverse proxies between the internet and this service (0 when it is reached directly).
+    # Only then is X-Forwarded-For read, counting that many addresses from its right end.
+    proxies_in_front: int = 0
     upgrade_url: str = ""
     session_days: int = 60
     default_plan: str = "free"
@@ -136,16 +149,20 @@ def parse(data: dict) -> Settings:
         if not raw.get("id"):
             raise ConfigError(f"{where}: `id` (the provider's model name) is missing")
         input_usd = _number(raw, "input_usd", where)
+        output_usd = _number(raw, "output_usd", where)
         models[key] = ModelCfg(
             key=key,
             label=raw.get("label", key),
             provider=provider,
             id=raw["id"],
             input_usd=input_usd,
-            output_usd=_number(raw, "output_usd", where),
+            output_usd=output_usd,
             # Usual rates when the file gives none: reads a tenth, writes a quarter more.
             cache_read_usd=_number(raw, "cache_read_usd", where, input_usd * 0.1),
             cache_write_usd=_number(raw, "cache_write_usd", where, input_usd * 1.25),
+            long_prompt_tokens=int(_number(raw, "long_prompt_tokens", where, 0)),
+            long_input_usd=_number(raw, "long_input_usd", where, input_usd),
+            long_output_usd=_number(raw, "long_output_usd", where, output_usd),
             effort=raw.get("effort", ""),
             refusal_fallback=bool(raw.get("refusal_fallback", False)),
         )
@@ -175,6 +192,7 @@ def parse(data: dict) -> Settings:
         open_signup=bool(service.get("open_signup", True)),
         signup_code=str(service.get("signup_code", "")),
         signups_per_ip_per_day=int(service.get("signups_per_ip_per_day", 5)),
+        proxies_in_front=int(_number(service, "proxies_in_front", "service", 0)),
         upgrade_url=str(service.get("upgrade_url", "")),
         session_days=int(service.get("session_days", 60)),
         default_plan=default_plan,

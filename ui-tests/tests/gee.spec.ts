@@ -133,3 +133,66 @@ test('Reject leaves the cell as it was', async ({ page }) => {
   await expect(panel).toContainText('All done.');
   await expect(page.locator('.jp-Notebook .jp-CodeCell .cm-content').first()).toHaveText('1 + 1');
 });
+
+test('Accept does not write over what was typed in the cell after the proposal', async ({ page }) => {
+  await playGee(page, signedIn);
+  await open(page, 'plain.ipynb');
+  await page.locator('.kg-cb-gee').click();
+  const panel = page.locator('#kg-gee');
+  await panel.locator('.kg-gee-input').fill('make the numbers bigger');
+  await panel.locator('.kg-gee-input').press('Enter');
+  const card = panel.locator('.kg-gee-proposal');
+  await expect(card.locator('.kg-diff-add')).toContainText('2 + 2');
+
+  // The learner carries on typing in the cell before deciding.
+  const code = page.locator('.jp-Notebook .jp-CodeCell').first();
+  await code.locator('.cm-content').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' + 5');
+  await expect(code.locator('.cm-content')).toHaveText('1 + 1 + 5');
+
+  await card.locator('.kg-gee-accept').click();
+  await expect(panel).toContainText('so the edit was not applied');
+  await expect(code.locator('.cm-content')).toHaveText('1 + 1 + 5');
+});
+
+test('New chat while a change waits for an answer starts a clean chat', async ({ page }) => {
+  const seen = await playGee(page, signedIn);
+  await open(page, 'plain.ipynb');
+  await page.locator('.kg-cb-gee').click();
+  const panel = page.locator('#kg-gee');
+  await panel.locator('.kg-gee-input').fill('make the numbers bigger');
+  await panel.locator('.kg-gee-input').press('Enter');
+  await expect(panel.locator('.kg-gee-proposal')).toBeVisible();
+
+  await panel.locator('button[aria-label="New chat"]').click();
+  await expect(panel.locator('.kg-gee-proposal')).toHaveCount(0);
+  await expect(page.locator('.jp-Notebook .kg-gee-proposal')).toHaveCount(0);
+
+  await panel.locator('.kg-gee-input').fill('hello again');
+  await panel.locator('.kg-gee-input').press('Enter');
+  await expect.poll(() => seen.bodies.length).toBe(2);
+  // Nothing of the old chat, the unanswered change included, is in the new one.
+  const messages = seen.bodies[1].messages;
+  expect(messages).toHaveLength(1);
+  expect(messages[0].content.every((block: any) => block.type === 'text')).toBe(true);
+  expect(JSON.stringify(messages)).not.toContain('make the numbers bigger');
+});
+
+test('the Gee button on a cell asks about that cell, not one right-clicked earlier', async ({ page }) => {
+  await playGee(page, signedIn);
+  await open(page, 'plain.ipynb');
+  const cells = page.locator('.jp-Notebook .jp-Cell');
+  // Right-click the first cell and close its menu without choosing anything.
+  await cells.first().click({ button: 'right' });
+  await page.keyboard.press('Escape');
+  // Then work in the code cell and use its own Gee button.
+  const code = page.locator('.jp-Notebook .jp-CodeCell').first();
+  await code.click();
+  const number = (await cells.evaluateAll((all, node) => all.indexOf(node as Element), await code.elementHandle())) + 1;
+  expect(number).toBeGreaterThan(1);
+  await page.evaluate(() =>
+    (window as any).jupyterapp.commands.execute('course-kit:gee-ask-cell', { toolbar: true })
+  );
+  await expect(page.locator('#kg-gee .kg-gee-about .kg-gee-chip-cell')).toHaveText(`Cell ${number}`);
+});

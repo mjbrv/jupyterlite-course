@@ -18,4 +18,5 @@ VOLUME /data
 EXPOSE 8787
 
 # One worker: the per-user "replies at once" count and the sign-in throttle are in memory.
-CMD ["uvicorn", "koolgee_service.app:app", "--host", "0.0.0.0", "--port", "8787", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Behind a reverse proxy, set `proxies_in_front` in gee.config.toml so callers' addresses are right.
+CMD ["uvicorn", "koolgee_service.app:app", "--host", "0.0.0.0", "--port", "8787", "--no-proxy-headers"]

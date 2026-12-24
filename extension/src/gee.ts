@@ -333,7 +333,9 @@ export const askGee: JupyterFrontEndPlugin<void> = {
       }
       const cellId = (input.cell_id ?? input.after_cell_id ?? '') as string;
       const at = nb && cellId ? cellIndex(nb, cellId) : -1;
-      if (needsNotebook && cellId && at < 0) {
+      // Only add_cell may leave the id empty ("put it first").
+      const needsCell = needsNotebook && call.name !== 'add_cell';
+      if (needsNotebook && (cellId || needsCell) && at < 0) {
         return {
           content: `There is no cell with the id "${cellId}". Call get_notebook to see the current cells.`,
           isError: true
@@ -355,7 +357,21 @@ export const askGee: JupyterFrontEndPlugin<void> = {
           }
           proposal = new Proposal({ title, summary, lines, acceptLabel: 'Accept', rejectLabel: 'Reject', onLocate });
           showOnCell(nb!, cell, proposal);
-          apply = () => editCell(nb!, cellId, input.new_source as string);
+          apply = () => {
+            // The red and green lines were for the cell as it was then. If the learner has
+            // typed in it since, their work is not thrown away for a change they did not see.
+            const now = cellIndex(nb!, cellId);
+            if (now >= 0 && nb!.content.widgets[now].model.sharedModel.getSource() !== before) {
+              view.addNotice('info', 'That cell changed after Gee proposed the edit, so the edit was not applied.');
+              return {
+                content:
+                  'Not applied: the learner changed this cell after the change was proposed. ' +
+                  'Read the cell again and propose the change against its current source.',
+                isError: true
+              };
+            }
+            return editCell(nb!, cellId, input.new_source as string);
+          };
           break;
         }
         case 'add_cell': {
@@ -461,10 +477,14 @@ export const askGee: JupyterFrontEndPlugin<void> = {
     // ---- one question, start to finish ----------------------------------
 
     /** One request to the AI: streams text into `reply`, resolves with the finished message. */
-    async function step(reply: IReplyView, signal: AbortSignal): Promise<Extract<StreamEvent, { type: 'message' }>> {
+    async function step(
+      chat: IMessage[],
+      reply: IReplyView,
+      signal: AbortSignal
+    ): Promise<Extract<StreamEvent, { type: 'message' }>> {
       const response = await request('chat', {
         method: 'POST',
-        body: JSON.stringify({ model, messages }),
+        body: JSON.stringify({ model, messages: chat }),
         signal
       });
       if (!response.ok || !response.body) {
@@ -517,15 +537,26 @@ export const askGee: JupyterFrontEndPlugin<void> = {
       const cellLabel = attached ? `Cell ${attachedNumber()}` : null;
       const context = buildContext(nb ? snapshot(nb) : null, attached?.cellId);
 
+      // This question belongs to the chat it was asked in. "New chat" and signing out put a
+      // new list in `messages`; a question still winding down then writes to the old one.
+      const chat = messages;
+      const notice: typeof view.addNotice = (...args) => {
+        if (chat === messages) {
+          view.addNotice(...args);
+        }
+      };
+
       // Tool calls left unanswered by a stopped or cut-off reply are answered first.
-      const loose = unanswered(messages, STOPPED);
+      const loose = unanswered(chat, STOPPED);
       const fresh = userMessage(text, context);
-      const last = messages[messages.length - 1];
+      const last = chat[chat.length - 1];
+      // Where this question starts, to take it back out if the AI declines it.
+      const mark = last?.role === 'user' ? chat.length - 1 : chat.length;
       if (last?.role === 'user') {
         // The reply to that message never came: the new words join it.
         last.content.push(...fresh.content);
       } else {
-        messages.push({ role: 'user', content: [...loose, ...fresh.content] });
+        chat.push({ role: 'user', content: [...loose, ...fresh.content] });
       }
 
       view.addUser(text, cellLabel);
@@ -539,19 +570,22 @@ export const askGee: JupyterFrontEndPlugin<void> = {
       const reply = view.startReply();
       try {
         for (let n = 0; n < MAX_STEPS; n++) {
-          const result = await step(reply, signal);
-          messages.push(result.message);
+          const result = await step(chat, reply, signal);
           view.setAllowance(result.allowance);
           if (status) {
             status.allowance = result.allowance;
           }
-          const calls = toolUses(result.message);
-          if (result.stop === 'max_tokens') {
-            view.addNotice('info', 'That reply was cut short because it got too long. Ask Gee to continue.');
+          if (result.stop === 'refusal') {
+            // A declined exchange left in the chat would be sent again with every later
+            // question, and declined again: the question and its reply are taken back out.
+            chat.length = mark;
+            notice('info', 'Gee could not help with that request.');
             break;
           }
-          if (result.stop === 'refusal') {
-            view.addNotice('info', 'Gee could not help with that request.');
+          chat.push(result.message);
+          const calls = toolUses(result.message);
+          if (result.stop === 'max_tokens') {
+            notice('info', 'That reply was cut short because it got too long. Ask Gee to continue.');
             break;
           }
           if (result.stop !== 'tool_use' || !calls.length) {
@@ -565,35 +599,31 @@ export const askGee: JupyterFrontEndPlugin<void> = {
                 : await runTool(call, nb, reply)
             );
           }
-          messages.push({ role: 'user', content: results });
+          chat.push({ role: 'user', content: results });
           if (signal.aborted) {
-            view.addNotice('info', 'Stopped.');
+            notice('info', 'Stopped.');
             break;
           }
           if (n === MAX_STEPS - 1) {
-            view.addNotice('info', 'Gee has taken many steps on this. Ask it to carry on if you want more.');
+            notice('info', 'Gee has taken many steps on this. Ask it to carry on if you want more.');
           }
         }
       } catch (error) {
         if (signal.aborted || (error as Error)?.name === 'AbortError') {
-          view.addNotice('info', 'Stopped.');
+          notice('info', 'Stopped.');
         } else if (error instanceof GeeFailure) {
           const e = error.error;
           if (e.code === 'limit_reached') {
-            view.addNotice(
-              'limit',
-              e.message,
-              e.upgrade_url ? { label: 'Get more', href: e.upgrade_url } : undefined
-            );
+            notice('limit', e.message, e.upgrade_url ? { label: 'Get more', href: e.upgrade_url } : undefined);
             void refresh();
           } else if (error.status === 401) {
-            view.addNotice('error', 'You have been signed out. Sign in again to carry on.');
+            notice('error', 'You have been signed out. Sign in again to carry on.');
             void refresh();
           } else {
-            view.addNotice('error', e.message);
+            notice('error', e.message);
           }
         } else {
-          view.addNotice('error', 'Could not reach Ask Gee. Check your internet connection.');
+          notice('error', 'Could not reach Ask Gee. Check your internet connection.');
         }
       } finally {
         reply.done();
@@ -605,16 +635,21 @@ export const askGee: JupyterFrontEndPlugin<void> = {
 
     // ---- commands -------------------------------------------------------
 
-    /** The cell a command is about: the one right-clicked, else the active one. */
-    function targetCell(cellId?: string): { panel: NotebookPanel; cellId: string } | null {
+    /**
+     * The cell a command is about: the one named, the one right-clicked when the
+     * command came from the right-click menu, else the active one. (JupyterLab
+     * remembers the last right-click long after its menu closed, so it is asked
+     * only for commands that the menu itself ran.)
+     */
+    function targetCell(args: { cellId?: unknown; menu?: unknown }): { panel: NotebookPanel; cellId: string } | null {
       const nb = currentPanel();
       if (!nb) {
         return null;
       }
-      if (cellId && cellIndex(nb, cellId) >= 0) {
-        return { panel: nb, cellId };
+      if (typeof args.cellId === 'string' && cellIndex(nb, args.cellId) >= 0) {
+        return { panel: nb, cellId: args.cellId };
       }
-      const node = app.contextMenuHitTest(n => n.classList.contains('jp-Cell'));
+      const node = args.menu ? app.contextMenuHitTest(n => n.classList.contains('jp-Cell')) : undefined;
       const hit = node ? nb.content.widgets.find(c => c.node === node) : undefined;
       const cell = hit ?? nb.content.activeCell;
       return cell ? { panel: nb, cellId: cell.model.id } : null;
@@ -636,7 +671,7 @@ export const askGee: JupyterFrontEndPlugin<void> = {
       icon: geeIcon,
       isVisible: usable,
       execute: args => {
-        const cell = targetCell(args.cellId as string | undefined);
+        const cell = targetCell(args);
         if (cell && status?.signedIn) {
           attached = cell;
           showAbout();
@@ -645,8 +680,8 @@ export const askGee: JupyterFrontEndPlugin<void> = {
       }
     });
 
-    const askAbout = (question: string) => (args: { cellId?: unknown }) => {
-      const cell = targetCell(args.cellId as string | undefined);
+    const askAbout = (question: string) => (args: { cellId?: unknown; menu?: unknown }) => {
+      const cell = targetCell(args);
       open();
       if (cell && status?.signedIn && !busy) {
         void ask(question, cell);

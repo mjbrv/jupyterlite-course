@@ -1,5 +1,7 @@
 """Ask Gee on the learner's computer: where the sign-in is kept and what the server answers."""
 import json
+import os
+import stat
 
 import pytest
 
@@ -39,6 +41,17 @@ def test_token_is_kept_for_the_service_it_came_from(gee_home, monkeypatch):
     gee.forget_token()
     assert gee.read_token() == ""
     gee.forget_token()  # nothing to forget is fine
+
+
+def test_the_saved_sign_in_is_for_this_user_only(gee_home):
+    file = gee_home / gee.ACCOUNT_FILE
+    # A file an older version left open to others, with more in it than the new one.
+    file.write_text("x" * 500, encoding="utf-8")
+    file.chmod(0o644)
+    gee.write_token("t")
+    assert json.loads(file.read_text(encoding="utf-8"))["token"] == "t"
+    if os.name == "posix":
+        assert stat.S_IMODE(file.stat().st_mode) == 0o600
 
 
 def test_a_damaged_account_file_reads_as_signed_out(gee_home):

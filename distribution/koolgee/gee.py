@@ -53,11 +53,15 @@ def write_token(token: str) -> None:
     folder = home()
     folder.mkdir(parents=True, exist_ok=True)
     file = folder / ACCOUNT_FILE
-    file.write_text(json.dumps({"service": service_url(), "token": token}), encoding="utf-8")
-    try:
-        file.chmod(0o600)
-    except OSError:
-        pass
+    # Readable by this user only, from the moment it exists.
+    handle = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        try:
+            # A file left by an older version may be open to others.
+            os.chmod(file, 0o600)
+        except OSError:
+            pass
+        out.write(json.dumps({"service": service_url(), "token": token}))
 
 
 def forget_token() -> None:

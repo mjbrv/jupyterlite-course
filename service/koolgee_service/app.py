@@ -11,6 +11,8 @@ Run it with:  uvicorn koolgee_service.app:app
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import logging
 from collections import Counter
@@ -104,11 +106,59 @@ def clean_messages(messages: Any, max_chars: int) -> list[dict]:
     return out
 
 
+async def with_beats(source: AsyncIterator[dict], every: float) -> AsyncIterator[dict | None]:
+    """`source`'s events, and a None whenever `every` seconds pass with nothing to send.
+
+    The model can think, or write a long tool call, for minutes without a word for the
+    learner. A line sent meanwhile keeps proxies from dropping the connection, and lets
+    koolGee notice the learner pressed Stop, so the call ends instead of being paid for.
+    """
+    queue: asyncio.Queue = asyncio.Queue(maxsize=256)
+    end = object()
+
+    async def pump() -> None:
+        try:
+            async for event in source:
+                await queue.put(event)
+        except Exception as error:  # noqa: BLE001 - handed to the reader below
+            await queue.put(error)
+        else:
+            await queue.put(end)
+
+    task = asyncio.create_task(pump())
+    getter: asyncio.Future | None = None
+    try:
+        while True:
+            getter = getter or asyncio.ensure_future(queue.get())
+            done, _ = await asyncio.wait({getter}, timeout=every)
+            if not done:
+                yield None
+                continue
+            item, getter = getter.result(), None
+            if item is end:
+                return
+            if isinstance(item, Exception):
+                raise item
+            yield item
+    finally:
+        # Ending the pump ends the request to the AI service.
+        if getter:
+            getter.cancel()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+
+
+BEAT = b": keep-alive\n\n"
+
+
 def sse(event: dict) -> bytes:
     return f"data: {json.dumps(event, separators=(',', ':'))}\n\n".encode()
 
 
-def create_app(settings: Settings | None = None, providers: dict[str, Provider] | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, providers: dict[str, Provider] | None = None, beat_seconds: float = 10.0
+) -> FastAPI:
     settings = settings or load()
     engine = make_engine(settings.database_url)
     accounts = Accounts(engine, settings)
@@ -134,9 +184,13 @@ def create_app(settings: Settings | None = None, providers: dict[str, Provider] 
         return fail(error.status, error.code, error.message)
 
     def client_ip(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        # X-Forwarded-For is written by whoever sends the request, so it is believed only
+        # as far as our own proxies added to it: the address `proxies_in_front` from the right.
+        hops = settings.proxies_in_front
+        if hops > 0:
+            chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
+            if len(chain) >= hops:
+                return chain[-hops]
         return request.client.host if request.client else ""
 
     def token_of(request: Request) -> str:
@@ -190,7 +244,7 @@ def create_app(settings: Settings | None = None, providers: dict[str, Provider] 
     @app.post("/v1/login")
     async def login(request: Request):
         data = await body_of(request)
-        user = accounts.login(text(data, "email"), text(data, "password"))
+        user = accounts.login(text(data, "email"), text(data, "password"), client_ip(request))
         return {"token": accounts.new_token(user["id"]), **account(user)}
 
     @app.post("/v1/logout")
@@ -242,29 +296,41 @@ def create_app(settings: Settings | None = None, providers: dict[str, Provider] 
             recorded = False
             running[user["id"]] += 1
             try:
-                async for event in provider.stream(model, SYSTEM, TOOLS, messages, settings.max_output_tokens):
-                    kind = event["type"]
-                    if kind == "tokens":
-                        tokens = event["tokens"]
-                    elif kind == "done":
-                        tokens = event["tokens"]
-                        cost = ledger.record(user["id"], model, tokens, "ok", event["stop"])
-                        recorded = True
-                        yield sse(
-                            {
-                                "type": "message",
-                                "message": event["message"],
-                                "stop": event["stop"],
-                                "usage": {
-                                    "input_tokens": tokens.input + tokens.cache_read + tokens.cache_write,
-                                    "output_tokens": tokens.output,
-                                    "cost_usd": cost / 1_000_000,
-                                },
-                                "allowance": ledger.allowance(user),
-                            }
-                        )
-                    else:
-                        yield sse(event)
+                stream = provider.stream(model, SYSTEM, TOOLS, messages, settings.max_output_tokens)
+                # Closed as soon as this reply is, so a stopped call ends at the provider too.
+                async with contextlib.aclosing(with_beats(stream, beat_seconds)) as beats:
+                    async for event in beats:
+                        if event is None:
+                            yield BEAT
+                            continue
+                        kind = event["type"]
+                        if kind == "tokens":
+                            # The count so far (an estimate until the provider reports): what a
+                            # call that is stopped or fails from here on is charged.
+                            tokens = event["tokens"]
+                        elif kind == "done":
+                            tokens = event["tokens"]
+                            cost = ledger.record(user["id"], model, tokens, "ok", event["stop"])
+                            recorded = True
+                            message = event["message"]
+                            if not message["content"]:
+                                # A turn with nothing in it cannot be sent back to any provider.
+                                message["content"] = [{"type": "text", "text": ""}]
+                            yield sse(
+                                {
+                                    "type": "message",
+                                    "message": message,
+                                    "stop": event["stop"],
+                                    "usage": {
+                                        "input_tokens": tokens.input + tokens.cache_read + tokens.cache_write,
+                                        "output_tokens": tokens.output,
+                                        "cost_usd": cost / 1_000_000,
+                                    },
+                                    "allowance": ledger.allowance(user),
+                                }
+                            )
+                        else:
+                            yield sse(event)
             except ProviderError as error:
                 log.warning("provider %s failed: %s", model.provider, error.detail or error.message)
                 ledger.record(user["id"], model, tokens, "error")

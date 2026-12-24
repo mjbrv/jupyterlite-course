@@ -122,6 +122,7 @@ class MockProvider:
                 for word in re.findall(r"\S+\s*", block["text"]):
                     written += len(word)
                     yield {"type": "text", "text": word}
+                    yield {"type": "tokens", "tokens": Tokens(input=input_tokens, output=max(1, written // 4))}
                     if self.delay:
                         await asyncio.sleep(self.delay)
             else:

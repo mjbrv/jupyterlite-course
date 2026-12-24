@@ -1,12 +1,13 @@
 """Claude, through Anthropic's SDK."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import AsyncIterator
 
 import anthropic
 
 from ..config import ModelCfg, ProviderCfg
-from ..usage import Tokens
+from ..usage import Tokens, estimate_tokens
 from . import ProviderError
 
 # Lets the API pass a request the first model declines to another model.
@@ -24,13 +25,32 @@ _STOPS = {
 }
 
 
+def own_turn(message: dict) -> list[dict] | None:
+    """Claude's own copy of an assistant turn, when the message carries one that can be trusted.
+
+    The copy comes back through the app, so it is used only when it is a list of content
+    blocks whose tool calls are the very ones the checked, neutral content has.
+    """
+    raw = message.get("raw")
+    if not raw or raw.get("provider") != "anthropic":
+        return None
+    blocks = raw.get("data")
+    if not isinstance(blocks, list) or not blocks:
+        return None
+    if not all(isinstance(block, dict) and isinstance(block.get("type"), str) for block in blocks):
+        return None
+    theirs = sorted(str(block.get("id")) for block in blocks if block["type"] == "tool_use")
+    ours = sorted(block["id"] for block in message["content"] if block["type"] == "tool_use")
+    return blocks if theirs == ours else None
+
+
 def to_anthropic(messages: list[dict]) -> list[dict]:
     """Neutral messages in Anthropic's shape; Claude's own turns go back exactly as it wrote them."""
     out = []
     for message in messages:
-        raw = message.get("raw")
-        if message["role"] == "assistant" and raw and raw.get("provider") == "anthropic":
-            out.append({"role": "assistant", "content": raw["data"]})
+        own = own_turn(message) if message["role"] == "assistant" else None
+        if own:
+            out.append({"role": "assistant", "content": own})
             continue
         blocks = []
         for block in message["content"]:
@@ -101,11 +121,25 @@ class AnthropicProvider:
             async with self.client.beta.messages.stream(
                 **request_args(model, system, tools, messages, max_tokens)
             ) as stream:
+                # Claude reports the output count only at the end. Until then it is estimated
+                # from what has been written, so a call cut short is still charged for it.
+                seen = Tokens()
+                written = reported = 0
                 async for event in stream:
                     if event.type == "text":
+                        written += len(event.text)
                         yield {"type": "text", "text": event.text}
+                    elif event.type == "input_json":
+                        written += len(event.partial_json)
                     elif event.type == "message_start":
-                        yield {"type": "tokens", "tokens": _tokens(event.message.usage)}
+                        seen = _tokens(event.message.usage)
+                        yield {"type": "tokens", "tokens": seen}
+                    if written - reported >= 200:
+                        reported = written
+                        yield {
+                            "type": "tokens",
+                            "tokens": replace(seen, output=max(seen.output, estimate_tokens(written))),
+                        }
                     elif event.type == "content_block_start" and event.content_block.type == "tool_use":
                         yield {
                             "type": "tool_start",
