@@ -228,6 +228,15 @@
                            "summary":  "Ask Gee AI helper",
                            "description":  "Adds Ask Gee: a chat panel that explains, edits and writes notebook cells with red and green previews, backed by a hosted service with accounts, plans and weekly and monthly cost limits.",
                            "file":  "docs/changelogs/2026-12-24/1. ask-gee-ai-helper-2026-12-24-0038.md"
+                       },
+                       {
+                           "counter":  2,
+                           "time":  "01:22",
+                           "branch":  "shared-popups",
+                           "commit":  "de405f4",
+                           "summary":  "Shared pop-up window system",
+                           "description":  "All pop-up windows now come from one module and one stylesheet, including the search box, JupyterLab's own dialogs and the desktop window's questions, so they look and behave the same.",
+                           "file":  "docs/changelogs/2026-12-24/2. shared-pop-up-window-system-2026-12-24-0122.md"
                        }
                    ]
 }
