@@ -41,6 +41,13 @@ jobs:
           pip install ./distribution
           python -m pytest distribution/tests
 
+      - name: Gee service tests
+        working-directory: service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install ".[test]"
+          .venv/bin/python -m pytest
+
       - name: Build the JupyterLite site
         run: jupyter lite build
 

@@ -17,3 +17,9 @@ ui-tests/playwright-report/
 # Packages and the Windows installer (scripts/build-installer.ps1)
 build/
 dist/
+
+# Gee service: its own environment, local databases and real settings
+service/.venv/
+service/*.db
+service/gee.config.toml
+service/.env

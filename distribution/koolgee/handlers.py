@@ -10,6 +10,7 @@ from jupyter_server.base.handlers import APIHandler
 from jupyter_server.utils import url_path_join
 from tornado import web
 
+from .gee import gee_routes
 from .updates import update_status
 
 
@@ -22,4 +23,5 @@ class UpdateHandler(APIHandler):
 
 def setup_handlers(web_app):
     route = url_path_join(web_app.settings["base_url"], "koolgee", "update")
-    web_app.add_handlers(".*$", [(route, UpdateHandler)])
+    # Ask Gee: sign-in and the chat bridge (see gee.py).
+    web_app.add_handlers(".*$", [(route, UpdateHandler), *gee_routes(web_app.settings["base_url"])])

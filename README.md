@@ -10,6 +10,7 @@ course-site/
 │   └── audio/welcome.mp3
 ├── extension/                       ← the Course Kit extension (▶ buttons + course theme)
 ├── distribution/                    ← "koolGee": desktop JupyterLab + Course Kit + branding
+├── service/                         ← the Gee service: accounts, AI keys and usage limits for Ask Gee
 ├── ui-tests/                        ← browser tests for koolGee
 ├── jupyter_lite_config.json
 ├── overrides.json                   ← default settings of the web version
@@ -32,6 +33,20 @@ computer instead of one in the browser. Install it any of these ways:
 
 Details, including updates, are in [distribution/README.md](distribution/README.md); making a
 release is in [docs/RELEASING.md](docs/RELEASING.md).
+
+## Ask Gee, the AI helper
+
+koolGee has a chat on the right, **Ask Gee**, that can see the open notebook. A learner can
+ask about the notebook or about one cell (the **Gee** button on a cell, or **Ask Gee to help**
+under an error), and Gee can explain code, edit a cell, add or delete cells, run a cell and
+write a new notebook. Every change is shown first, added lines in green and removed lines in
+red, and nothing changes until the learner presses **Accept**.
+
+Learners sign in with an account. The AI keys (Claude, OpenAI, Gemini), the accounts and each
+plan's weekly and monthly allowance live in the **Gee service**, which you host:
+[service/README.md](service/README.md). Until koolGee is told where that service is
+(`KOOLGEE_GEE_URL`, or `DEFAULT_SERVICE_URL` in `distribution/koolgee/gee.py`), Ask Gee stays
+hidden. It is part of desktop koolGee only, not the JupyterLite site.
 
 ## Publish on GitHub Pages
 
@@ -68,6 +83,7 @@ Every pull request runs these, and the site is published only if they pass
 pip install "./distribution[desktop]" "pytest-jupyter[server]"
 cd extension && jlpm test && cd ..       # text and title logic
 python -m pytest distribution/tests      # launcher, desktop app, updates, file listing, shipped settings
+cd service && pip install -e ".[test]" && python -m pytest && cd ..   # the Gee service
 cd ui-tests && npm ci && npx playwright install chromium && npm test
 ```
 

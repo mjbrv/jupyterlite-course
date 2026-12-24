@@ -128,6 +128,7 @@ import { buildCommandBar, SearchBox } from './commandbar';
 import { CMD_SIDEBAR_LABELS, sidebarLabels } from './sidebar';
 import { lessonEnd, renderLessonEnd } from './lessonend';
 import { CMD_SLIDES, slideMode } from './slidemode';
+import { askGee, CMD_ASK_GEE, CMD_GEE_FIX } from './gee';
 import { CMD_OPEN_FOLDER, DESKTOP_COMMANDS, desktopAction } from './desktopapp';
 import { addPlainStatus, frontWidget, IPlainStatus, notebookToolbar } from './notebookchrome';
 import { IStatusBar } from '@jupyterlab/statusbar';
@@ -1075,7 +1076,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
           host.dataset.mimeType === 'application/vnd.jupyter.stderr' &&
           !host.querySelector(':scope > .kg-err')
         ) {
-          const box = errorBox(host, out.toJSON() as unknown as IErrorOutput);
+          const box = errorBox(host, out.toJSON() as unknown as IErrorOutput, cell.model.id);
           host.prepend(box);
           // JupyterLab redraws an output in place (for one, when a reopened
           // notebook is trusted), which empties the node; put the box back.
@@ -1089,7 +1090,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       updateCopyButton(cell, copyable);
     }
 
-    function errorBox(host: HTMLElement, err: IErrorOutput): HTMLElement {
+    function errorBox(host: HTMLElement, err: IErrorOutput, cellId: string): HTMLElement {
       const ename = err.ename || 'Error';
       const help = explainError(ename, err.evalue ?? '');
       const line = errorLine(err.traceback ?? []);
@@ -1129,7 +1130,26 @@ const plugin: JupyterFrontEndPlugin<void> = {
         setOpen(host.classList.contains('kg-err-folded'));
       });
       toggle.addEventListener('dblclick', ev => ev.stopPropagation());
-      box.append(toggle);
+      const actions = document.createElement('div');
+      actions.className = 'kg-err-actions';
+      actions.append(toggle);
+      if (!stopped) {
+        // Shows only where Ask Gee is set up (style/gee.css, keyed to data-kg-gee).
+        const ask = document.createElement('button');
+        ask.type = 'button';
+        ask.className = 'kg-err-ask';
+        ask.textContent = 'Ask Gee to help';
+        ask.addEventListener('click', ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (app.commands.hasCommand(CMD_GEE_FIX)) {
+            void app.commands.execute(CMD_GEE_FIX, { cellId });
+          }
+        });
+        ask.addEventListener('dblclick', ev => ev.stopPropagation());
+        actions.append(ask);
+      }
+      box.append(actions);
       setOpen(false);
       return box;
     }
@@ -3437,7 +3457,12 @@ const courseNav: JupyterFrontEndPlugin<void> = {
     const setCrumbs = buildCommandBar(bar.node, {
       openMenu: openBurger,
       home: () => actions.home(),
-      search: () => void app.commands.execute(CMD_SEARCH)
+      search: () => void app.commands.execute(CMD_SEARCH),
+      askGee: () => {
+        if (app.commands.hasCommand(CMD_ASK_GEE)) {
+          void app.commands.execute(CMD_ASK_GEE);
+        }
+      }
     });
 
     function updateCrumbs(): void {
@@ -3711,5 +3736,6 @@ export default [
   notebookToolbar,
   slideMode,
   sidebarLabels,
+  askGee,
   updateNoticePlugin
 ];

@@ -1,0 +1,775 @@
+/* ==========================================================================
+   Ask Gee — the AI helper in the right sidebar (src/gee.ts, src/geepanel.ts)
+   ========================================================================== */
+
+:root {
+  --kg-diff-add: #1a7f37;
+  --kg-diff-del: #cf222e;
+}
+
+:root[data-jp-theme-light='false'] {
+  --kg-diff-add: #3fb950;
+  --kg-diff-del: #f85149;
+}
+
+/* ---------- Buttons elsewhere that open Ask Gee ----------
+   They show only where Ask Gee is set up: gee.ts puts data-kg-gee on the body. */
+.kg-cb-gee,
+.kg-err-ask {
+  display: none;
+}
+
+body[data-kg-gee='on'] .kg-cb-gee {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--jp-brand-color1) 45%, transparent);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--jp-brand-color1);
+  background: color-mix(in srgb, var(--jp-brand-color1) 8%, transparent);
+  cursor: pointer;
+}
+
+body[data-kg-gee='on'] .kg-cb-gee:hover {
+  background: color-mix(in srgb, var(--jp-brand-color1) 16%, transparent);
+}
+
+.kg-cb-gee:focus-visible,
+.kg-cb-account:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+button.kg-cb-account {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+body:not([data-kg-gee='on']) button.kg-cb-account {
+  display: none;
+}
+
+.kg-err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.kg-err-actions .kg-err-toggle {
+  margin-top: 0;
+}
+
+body[data-kg-gee='on'] .kg-err-ask {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--jp-brand-color1) 45%, transparent);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-brand-color1);
+  background: var(--jp-layout-color0);
+  cursor: pointer;
+}
+
+body[data-kg-gee='on'] .kg-err-ask:hover {
+  background: color-mix(in srgb, var(--jp-brand-color1) 10%, var(--jp-layout-color0));
+}
+
+.kg-err-ask:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* ---------- The panel ---------- */
+.kg-gee-panel {
+  min-width: 300px;
+  background: var(--jp-layout-color1);
+}
+
+.kg-gee {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+}
+
+.kg-gee [hidden] {
+  display: none !important;
+}
+
+.kg-gee-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--jp-border-color2);
+}
+
+.kg-gee-title {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--jp-brand-color1);
+}
+
+.kg-gee-model {
+  flex: 0 1 150px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+}
+
+.kg-gee-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--jp-ui-font-color2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.kg-gee-icon-button:hover {
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 9%, transparent);
+}
+
+.kg-gee-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kg-gee-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 10px;
+  overflow-y: auto;
+}
+
+/* ---------- Messages ---------- */
+.kg-gee-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kg-gee-user {
+  align-items: flex-end;
+}
+
+.kg-gee-bubble {
+  max-width: 92%;
+  padding: 7px 11px;
+  border-radius: 12px 12px 3px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--jp-brand-color1) 13%, var(--jp-layout-color1));
+}
+
+.kg-gee-prose {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kg-gee-prose .jp-RenderedMarkdown,
+.kg-gee-prose .jp-RenderedHTMLCommon {
+  padding: 0;
+  font-size: var(--jp-ui-font-size1);
+  line-height: 1.55;
+}
+
+.kg-gee-prose .jp-RenderedHTMLCommon > :first-child {
+  margin-top: 0;
+}
+
+.kg-gee-prose .jp-RenderedHTMLCommon > :last-child {
+  margin-bottom: 0;
+}
+
+.kg-gee-prose .jp-RenderedHTMLCommon h1,
+.kg-gee-prose .jp-RenderedHTMLCommon h2,
+.kg-gee-prose .jp-RenderedHTMLCommon h3 {
+  margin: 0.8em 0 0.3em;
+  font-size: 1.05em;
+}
+
+.kg-gee-prose .jp-RenderedHTMLCommon pre {
+  padding: 8px 10px;
+  overflow-x: auto;
+  font-size: var(--jp-code-font-size);
+}
+
+.kg-gee-note {
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-note::before {
+  content: '\2713\00a0';
+  color: var(--jp-ui-font-color3);
+}
+
+.kg-gee-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.kg-gee-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--jp-ui-font-color3);
+  animation: kg-gee-blink 1.2s infinite ease-in-out;
+}
+
+.kg-gee-typing span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.kg-gee-typing span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes kg-gee-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-gee-typing span {
+    animation: none;
+  }
+}
+
+.kg-gee-notice {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: var(--jp-ui-font-size0);
+  line-height: 1.5;
+  color: var(--jp-ui-font-color1);
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 6%, transparent);
+}
+
+.kg-gee-notice-error {
+  border-left: 3px solid var(--kg-diff-del);
+  background: color-mix(in srgb, var(--kg-diff-del) 8%, transparent);
+}
+
+.kg-gee-notice-limit {
+  border-left: 3px solid var(--jp-warn-color1);
+  background: color-mix(in srgb, var(--jp-warn-color1) 12%, transparent);
+}
+
+.kg-gee-link {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-content-link-color, var(--jp-brand-color1));
+  text-decoration: none;
+  background: none;
+  cursor: pointer;
+}
+
+.kg-gee-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Welcome and sign-in ---------- */
+.kg-gee-welcome,
+.kg-gee-empty,
+.kg-gee-signin {
+  padding: 14px 12px;
+  line-height: 1.5;
+}
+
+.kg-gee-welcome p,
+.kg-gee-empty p,
+.kg-gee-signin p {
+  margin: 0 0 8px;
+}
+
+.kg-gee-welcome-title,
+.kg-gee-empty-title {
+  font-size: var(--jp-ui-font-size2);
+  font-weight: 700;
+}
+
+.kg-gee-ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.kg-gee-idea {
+  padding: 7px 10px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+  cursor: pointer;
+}
+
+.kg-gee-idea:hover {
+  border-color: var(--jp-brand-color1);
+}
+
+.kg-gee-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.kg-gee-signin-lead {
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-text {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--jp-ui-font-size1);
+  font-weight: 400;
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+}
+
+.kg-gee-text:focus,
+.kg-gee-input:focus,
+.kg-gee-model:focus {
+  border-color: var(--jp-brand-color1);
+  outline: 1px solid var(--jp-brand-color1);
+}
+
+.kg-gee-problem {
+  min-height: 1.2em;
+  font-size: var(--jp-ui-font-size0);
+  color: var(--kg-diff-del);
+}
+
+.kg-gee-signin .kg-gee-accept {
+  align-self: flex-start;
+}
+
+.kg-gee-signin .kg-gee-link {
+  align-self: flex-start;
+}
+
+/* ---------- What the question is about, and the input ---------- */
+.kg-gee-about {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 10px 0;
+}
+
+.kg-gee-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 999px;
+  overflow: hidden;
+  font-size: var(--jp-ui-font-size0);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--jp-ui-font-color2);
+  background: var(--jp-layout-color0);
+}
+
+.kg-gee-chip-none {
+  border-style: dashed;
+}
+
+.kg-gee-chip-cell {
+  border-color: color-mix(in srgb, var(--jp-brand-color1) 50%, transparent);
+  font-weight: 600;
+  color: var(--jp-brand-color1);
+  background: color-mix(in srgb, var(--jp-brand-color1) 8%, var(--jp-layout-color0));
+}
+
+.kg-gee-chip-drop {
+  display: inline-flex;
+  padding: 1px;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.kg-gee-chip-drop:hover {
+  background: color-mix(in srgb, var(--jp-brand-color1) 20%, transparent);
+}
+
+.kg-gee-form {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 10px 8px;
+}
+
+.kg-gee-input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  max-height: 160px;
+  padding: 8px 10px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.4;
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+  resize: none;
+}
+
+.kg-gee-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--jp-ui-inverse-font-color1, #fff);
+  background: var(--jp-brand-color1);
+  cursor: pointer;
+}
+
+.kg-gee-send:hover {
+  background: var(--jp-brand-color0, var(--jp-brand-color1));
+}
+
+.kg-gee-send.kg-gee-stop {
+  background: var(--jp-ui-font-color2);
+}
+
+.kg-gee button:focus-visible,
+.kg-gee a:focus-visible,
+.kg-gee-proposal button:focus-visible {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 2px;
+}
+
+/* ---------- Allowance and account ---------- */
+.kg-gee-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 10px 8px;
+}
+
+.kg-gee-meter {
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 12%, transparent);
+}
+
+.kg-gee-meter-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--jp-brand-color1);
+}
+
+.kg-gee-meter-low .kg-gee-meter-fill {
+  background: var(--jp-warn-color1);
+}
+
+.kg-gee-meter-label {
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-account {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--jp-border-color2);
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-account:empty {
+  display: none;
+}
+
+.kg-gee-who {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-gee-plan {
+  padding: 0 7px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--jp-brand-color1);
+  background: color-mix(in srgb, var(--jp-brand-color1) 12%, transparent);
+}
+
+/* ---------- A proposed change ---------- */
+.kg-gee-proposal {
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 10px;
+  overflow: hidden;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color0);
+}
+
+.kg-gee-proposal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--jp-border-color2);
+  background: color-mix(in srgb, var(--jp-ui-font-color1) 4%, transparent);
+}
+
+.kg-gee-proposal-title {
+  font-weight: 700;
+}
+
+.kg-gee-proposal-stats {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: auto;
+  font-family: var(--jp-code-font-family);
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 700;
+}
+
+.kg-diff-count-add {
+  color: var(--kg-diff-add);
+}
+
+.kg-diff-count-del {
+  color: var(--kg-diff-del);
+}
+
+.kg-gee-proposal-summary {
+  margin: 0;
+  padding: 6px 10px 0;
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--jp-border-color2);
+}
+
+.kg-gee-accept,
+.kg-gee-reject {
+  flex: none;
+  white-space: nowrap;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kg-gee-accept {
+  border: 1px solid var(--jp-brand-color1);
+  color: var(--jp-ui-inverse-font-color1, #fff);
+  background: var(--jp-brand-color1);
+}
+
+.kg-gee-accept:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.kg-gee-reject {
+  border: 1px solid var(--jp-border-color1);
+  color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color1);
+}
+
+.kg-gee-reject:hover {
+  border-color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-proposal-answer {
+  font-size: var(--jp-ui-font-size0);
+  font-weight: 600;
+  color: var(--jp-ui-font-color2);
+}
+
+.kg-gee-proposal[data-answer='accept'] .kg-gee-proposal-answer {
+  color: var(--kg-diff-add);
+}
+
+.kg-gee-proposal[data-answer='reject'] .kg-gee-proposal-answer {
+  color: var(--kg-diff-del);
+}
+
+/* The same card on the cell it is about. */
+.kg-gee-proposal-inline {
+  margin: 4px 8px 6px calc(var(--jp-cell-prompt-width, 64px) + 8px);
+  border-color: var(--jp-brand-color1);
+  box-shadow: 0 2px 10px rgba(15, 18, 34, 0.12);
+}
+
+/* ---------- Red and green lines ---------- */
+.kg-diff {
+  max-height: 340px;
+  padding: 4px 0;
+  overflow: auto;
+  font-family: var(--jp-code-font-family);
+  font-size: var(--jp-code-font-size);
+  line-height: var(--jp-code-line-height, 1.4);
+}
+
+.kg-diff-line {
+  display: flex;
+  min-width: max-content;
+}
+
+.kg-diff-no {
+  flex: none;
+  width: 3ch;
+  padding: 0 4px;
+  text-align: right;
+  color: var(--jp-ui-font-color3);
+  user-select: none;
+}
+
+.kg-diff-sign {
+  flex: none;
+  width: 2ch;
+  text-align: center;
+  font-weight: 700;
+  user-select: none;
+}
+
+.kg-diff-text {
+  flex: 1 1 auto;
+  padding-right: 10px;
+  white-space: pre;
+}
+
+.kg-diff-add {
+  background: color-mix(in srgb, var(--kg-diff-add) 16%, transparent);
+}
+
+.kg-diff-add .kg-diff-sign {
+  color: var(--kg-diff-add);
+}
+
+.kg-diff-del {
+  background: color-mix(in srgb, var(--kg-diff-del) 14%, transparent);
+}
+
+.kg-diff-del .kg-diff-sign {
+  color: var(--kg-diff-del);
+}
+
+.kg-diff-del .kg-diff-text {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--kg-diff-del) 55%, transparent);
+}
+
+/* In the narrow chat, long lines wrap instead of scrolling sideways. */
+.kg-gee-log .kg-diff-line {
+  min-width: 0;
+}
+
+.kg-gee-log .kg-diff-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kg-diff-gap {
+  padding: 2px 10px;
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size0);
+  color: var(--jp-ui-font-color3);
+}
+
+@media print {
+  .kg-gee-proposal-inline {
+    display: none;
+  }
+}

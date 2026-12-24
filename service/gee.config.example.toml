@@ -1,0 +1,133 @@
+# Settings for the Gee service. Copy to gee.config.toml and edit.
+# API keys are NOT in this file: set ANTHROPIC_API_KEY, OPENAI_API_KEY and
+# GEMINI_API_KEY in the environment (see .env.example). A provider with no key
+# is simply left out of what learners can pick.
+
+[service]
+open_signup = true                # false: only `admin add-user` creates accounts
+signup_code = ""                  # when set, signing up needs this code (share it with your learners)
+signups_per_ip_per_day = 5        # slows down people making many free accounts; 0 = no limit
+proxies_in_front = 0              # reverse proxies (nginx, a host's load balancer) in front of this
+                                  # service: 1 for the usual single proxy. Needed for the line above
+                                  # and the sign-in throttle to see each caller's own address.
+default_plan = "free"             # the plan a new account starts on
+default_model = "claude-haiku"    # picked first in the app when the plan has it
+upgrade_url = ""                  # where "Get more" in the app leads, e.g. https://koolgee.com/plans
+session_days = 60                 # how long a sign-in lasts
+max_output_tokens = 8000          # the most one reply may be
+max_request_chars = 400000        # the most one request may carry (the whole chat so far)
+max_concurrent_per_user = 2       # replies one user may have running at once
+global_monthly_budget_usd = 100.0 # all users together; Ask Gee pauses for everyone past this. 0 = off
+# database_url = "sqlite:///gee.db"   # or set DATABASE_URL, e.g. postgresql+psycopg://user:pass@host/db
+
+# ---- Plans ---------------------------------------------------------------
+# weekly_usd / monthly_usd are the AI cost one user may run up, in US dollars.
+# A week is Monday to Sunday and a month is the calendar month (UTC).
+# One user can be given their own limits with `admin set-limits`.
+
+[plans.free]
+label = "Free"
+weekly_usd = 0.25
+monthly_usd = 0.75
+models = ["claude-haiku", "gemini-flash", "gpt-mini"]
+
+[plans.plus]
+label = "Plus"
+weekly_usd = 3.00
+monthly_usd = 10.00
+models = ["claude-sonnet", "claude-haiku", "gemini-flash", "gpt-mini", "gpt"]
+
+[plans.pro]
+label = "Pro"
+weekly_usd = 10.00
+monthly_usd = 30.00
+models = ["claude-opus", "claude-sonnet", "claude-haiku", "gpt", "gpt-mini", "gemini-flash"]
+
+# ---- Providers -----------------------------------------------------------
+
+[providers.anthropic]
+kind = "anthropic"
+key_env = "ANTHROPIC_API_KEY"
+
+[providers.openai]
+kind = "openai"
+key_env = "OPENAI_API_KEY"
+base_url = "https://api.openai.com/v1"
+max_tokens_param = "max_completion_tokens"
+
+# Gemini through Google's OpenAI-compatible address.
+[providers.gemini]
+kind = "openai"
+key_env = "GEMINI_API_KEY"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+max_tokens_param = "max_tokens"
+
+# ---- Models --------------------------------------------------------------
+# Prices are US dollars per million tokens and decide what each call costs a
+# user. CHECK THEM against the provider's price page before going live, and
+# whenever a provider changes prices:
+#   https://platform.claude.com/docs/en/about-claude/pricing
+#   https://developers.openai.com/api/docs/pricing
+#   https://ai.google.dev/gemini-api/docs/pricing
+# cache_read_usd defaults to a tenth of input_usd, cache_write_usd to 1.25 x.
+# A model that costs more for long prompts can say so with long_prompt_tokens,
+# long_input_usd and long_output_usd (see claude-haiku).
+
+[models.claude-opus]
+label = "Claude Opus 5.6"
+provider = "anthropic"
+id = "claude-opus-5-6"
+input_usd = 4.00
+output_usd = 20.00
+cache_read_usd = 0.20
+effort = "medium"
+refusal_fallback = true
+
+[models.claude-sonnet]
+label = "Claude Sonnet 5.6"
+provider = "anthropic"
+id = "claude-sonnet-5-6"
+input_usd = 2.00
+output_usd = 10.00
+cache_read_usd = 0.10
+effort = "medium"
+refusal_fallback = true
+
+[models.claude-haiku]
+label = "Claude Haiku 5.5"
+provider = "anthropic"
+id = "claude-haiku-5-5"
+input_usd = 0.10
+output_usd = 0.50
+# Haiku 5.5 costs more when the prompt is over 100,000 tokens: the whole call is then
+# priced at these rates (cache prices go up in step).
+long_prompt_tokens = 100000
+long_input_usd = 0.50
+long_output_usd = 2.50
+effort = "medium"
+
+# The OpenAI and Gemini model names and prices below were read from search
+# results in December 2026 and are NOT confirmed: check both before use.
+
+[models.gpt]
+label = "GPT-5.5"
+provider = "openai"
+id = "gpt-5.5"
+input_usd = 5.00
+output_usd = 30.00
+cache_read_usd = 0.50
+
+[models.gpt-mini]
+label = "GPT-5.4 mini"
+provider = "openai"
+id = "gpt-5.4-mini"
+input_usd = 0.75
+output_usd = 4.50
+cache_read_usd = 0.075
+
+[models.gemini-flash]
+label = "Gemini 3.8 Flash"
+provider = "gemini"
+id = "gemini-3.8-flash"
+input_usd = 1.50
+output_usd = 3.75
